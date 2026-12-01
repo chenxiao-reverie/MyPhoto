@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -85,6 +86,8 @@ fun FilterSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 640.dp)
+                // 输入法弹出时可视区收缩（须在 verticalScroll 之外；父已消费则补 0），输入框随滚动进入可视区
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = SpacingTokens.pageMargin)
         ) {
@@ -310,7 +313,11 @@ private fun MbNumberField(
     )
 }
 
-/** 操作符下拉（大于/小于/介于）+ 数值输入（介于显示两框） */
+/**
+ * 操作符下拉（大于/小于/介于）+ 数值输入（介于显示两框）。
+ * sizeOp == null 表示「未启用自定义大小」；只要输入了数值就按「大于（GE）」生效——
+ * 真机回归：旧版把「大于」映射为 null，输入 35MB 后条件被构建器跳过，结果不过滤。
+ */
 @Composable
 private fun SizeOpRow(spec: FilterSpec, onSpecChange: (FilterSpec) -> Unit) {
     val ink = myPhoto()
@@ -318,7 +325,6 @@ private fun SizeOpRow(spec: FilterSpec, onSpecChange: (FilterSpec) -> Unit) {
     val opLabel = when (spec.sizeOp) {
         SizeOps.LE -> "小于"
         SizeOps.BETWEEN -> "介于"
-        null -> "大于"
         else -> "大于"
     }
 
@@ -338,7 +344,7 @@ private fun SizeOpRow(spec: FilterSpec, onSpecChange: (FilterSpec) -> Unit) {
         }
         DropdownMenu(expanded = opMenuOpen, onDismissRequest = { opMenuOpen = false }) {
             listOf(
-                "大于" to null,               // 大小默认 GE 语义（Enums.SizeOps 注）
+                "大于" to SizeOps.GE,          // 大小「大于」按 ≥ 语义（Enums.SizeOps 注）
                 "小于" to SizeOps.LE,
                 "介于" to SizeOps.BETWEEN
             ).forEach { (label, op) ->
@@ -346,6 +352,7 @@ private fun SizeOpRow(spec: FilterSpec, onSpecChange: (FilterSpec) -> Unit) {
                     text = { Text(label, style = TypeTokens.body) },
                     onClick = {
                         opMenuOpen = false
+                        // 未输数值时构建器仍视为未启用（需 sizeMinMb > 0），不影响其他条件
                         onSpecChange(spec.copy(sizeOp = op))
                     }
                 )
@@ -354,7 +361,10 @@ private fun SizeOpRow(spec: FilterSpec, onSpecChange: (FilterSpec) -> Unit) {
         Spacer(Modifier.width(8.dp))
         MbNumberField(
             value = spec.sizeMinMb,
-            onValueChange = { onSpecChange(spec.copy(sizeMinMb = it)) }
+            onValueChange = {
+                // 直接输入数值 = 启用自定义大小；未显式选操作符时按「大于（GE）」
+                onSpecChange(spec.copy(sizeOp = spec.sizeOp ?: SizeOps.GE, sizeMinMb = it))
+            }
         )
         if (spec.sizeOp == SizeOps.BETWEEN) {
             Spacer(Modifier.width(8.dp))

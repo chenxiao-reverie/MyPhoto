@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -50,10 +51,22 @@ class FilterResultViewModel @Inject constructor(
 
     val title: String = savedStateHandle.get<String>(ARG_TITLE) ?: "筛选结果"
 
-    /** 已选模板规则（超限判定用；模板可能被删 → rules=null 仅无 danger） */
-    private val templateRules: StateFlow<List<SizeRule>?> = flow {
-        emit(filterRepository.rulesFor(spec))
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /**
+     * 已选模板规则（超限判定用；模板可能被删 → template=null 仅无 danger）。
+     * loaded=false 表示尚未读到 DB：此时不构建 Pager，避免先闪一屏「全部文件」再切成筛选结果
+     * （真机回归：用户看到结果页未套用模板）。无模板时 loaded=true 且 template=null。
+     */
+    private data class Rules(val loaded: Boolean, val template: List<SizeRule>?)
+
+    private val rules: StateFlow<Rules> = flow {
+        emit(Rules(loaded = true, template = filterRepository.rulesFor(spec)))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, Rules(loaded = false, template = null))
+
+    private val loadedRules: Flow<Rules> = rules.filter { it.loaded }
+
+    /** 模板规则已读取（空态判定前置条件，避免误闪「没有符合条件的文件」） */
+    val rulesReady: StateFlow<Boolean> = rules.map { it.loaded }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     // ---- 排序（默认大小降序）----
     private val _sort = MutableStateFlow(FilterSorts.SIZE_DESC)
@@ -65,24 +78,26 @@ class FilterResultViewModel @Inject constructor(
 
     // ---- 分页结果 ----
     @OptIn(ExperimentalCoroutinesApi::class)
-    val items: Flow<PagingData<MediaItem>> = combine(_sort, templateRules) { s, rules -> s to rules }
-        .flatMapLatest { (sort, rules) -> filterRepository.paged(spec, rules, sort) }
+    val items: Flow<PagingData<MediaItem>> = combine(_sort, loadedRules) { s, r -> s to r.template }
+        .flatMapLatest { (sort, template) -> filterRepository.paged(spec, template, sort) }
         .cachedIn(viewModelScope)
 
     // ---- 摘要行「N 项 · 共 X GB」----
-    val count: StateFlow<Int> = templateRules
-        .flatMapLatest { rules -> filterRepository.observeCount(spec, rules) }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val count: StateFlow<Int> = loadedRules
+        .flatMapLatest { r -> filterRepository.observeCount(spec, r.template) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    val totalBytes: StateFlow<Long> = templateRules
-        .flatMapLatest { rules ->
-            filterRepository.observeTotalBytes(spec, rules).map { it ?: 0L }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val totalBytes: StateFlow<Long> = loadedRules
+        .flatMapLatest { r ->
+            filterRepository.observeTotalBytes(spec, r.template).map { it ?: 0L }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
     /** 结果行超限判定（P3：超限项大小 danger 加粗） */
     fun isOversized(item: MediaItem): Boolean {
-        val loaded = templateRules.value
+        val loaded = rules.value.template
         return FilterQueryBuilder.isOversized(item, spec, loaded)
     }
 

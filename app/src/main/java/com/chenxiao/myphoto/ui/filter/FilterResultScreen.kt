@@ -122,8 +122,10 @@ fun FilterResultScreen(
                 modifier = Modifier.padding(horizontal = SpacingTokens.pageMargin, vertical = 6.dp)
             )
 
+            val rulesReady by viewModel.rulesReady.collectAsState()
             val isInitialEmpty =
-                lazyPagingItems.loadState.refresh is androidx.paging.LoadState.NotLoading &&
+                rulesReady &&
+                    lazyPagingItems.loadState.refresh is androidx.paging.LoadState.NotLoading &&
                     lazyPagingItems.itemCount == 0
 
             if (isInitialEmpty) {

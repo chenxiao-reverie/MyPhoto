@@ -68,7 +68,8 @@ fun MyPhotoAppRoot() {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
-                    top = if (showBottomBar) innerPadding.calculateTopPadding() else 0.dp,
+                    // 二级页面同样避开状态栏；仅详情页沉浸式全屏（自绘 statusBarsPadding 顶栏）
+                    top = if (currentRoute == Routes.DETAIL) 0.dp else innerPadding.calculateTopPadding(),
                     bottom = if (showBottomBar) innerPadding.calculateBottomPadding() else 0.dp
                 )
         ) {

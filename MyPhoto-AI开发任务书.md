@@ -226,6 +226,10 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-01 | M2-T2/T3 | 拖拽排序落库策略：`onMove` 同步改本地顺序（库要求 onMove 返回前列表已更新，否则拖拽项闪烁），排序请求经无界 Channel 串行落库；落库期间（pending>0）不应用 Room 回流，避免拖拽中列表回跳 | 已解决 |
 | 2026-12-01 | M2-T3 | 任务卡「移入回收站」在 M2 需可操作，而回收站核心归 M4-T1 → 先落 `TrashRepository.moveToTrash` 最小链路（同卷 rename + DB 标记），M4-T1 在其上补恢复/彻底删除/列表/保留期。**M4 完成前移入回收站的文件仅能从文件管理器（Android/media/com.chenxiao.myphoto/trash/）手动取回，真机验收多选时请勿选重要文件** | 观察中（M4-T1 收口） |
 | 2026-12-01 | M2-T4 | 方案书 §16.4 要求主页胶囊行显示两组 pinned 模板（前缀图标区分），但压缩模板在 M6 前无动作入口 → 本期仅显示大小筛选组 pinned，压缩组胶囊在 M6-T3（压缩动作可用）接入；未改文档，待用户裁决是否接受此分期 | 待裁决 |
+| 2026-12-01 | M2-T1（真机回归） | P2「全部 >35MB」结果仍为全部：操作符下拉把「大于」映射为 `sizeOp=null`（= 未启用自定义大小的哨兵值），输入数值后条件被构建器跳过 → 下拉改为 GE/LE/BETWEEN 三值；输入数值时若未显式选操作符自动置 GE。已补 `FilterRepositoryExecTest`（RawQuery 真执行）与 `FilterResultRouteArgsTest`（导航参数往返）证明数据层与解码链路正确 | 已解决（待用户复测） |
+| 2026-12-01 | M2-T1（真机回归） | 结果页可能先闪一屏「全部文件」：P3 VM 在模板规则尚未读出（null）时就构建了无模板条件的 Pager → 改为规则读出后再构建 Pager（loaded 标记），空态判定加 rulesReady 前置 | 已解决（待用户复测） |
+| 2026-12-01 | M2-T2（真机回归） | P4b 顶栏「取消/保存」被状态栏遮挡不可点：根导航对二级页面把顶部 inset 置 0 → 除详情页（沉浸式自处理）外所有页面统一应用 Scaffold 顶部 padding（P3/P4/P4b 同步修复） | 已解决（待用户复测） |
+| 2026-12-01 | M2-T1（真机回归） | P2 输入 MB 时输入法遮住输入框：Sheet 内容加 `imePadding()`（置于 verticalScroll 之外使可视区收缩，聚焦框随滚动进入可视区） | 已解决（待用户复测） |
 
 ### 9.4 AC 验收记录（M7-T3 填写）
 
