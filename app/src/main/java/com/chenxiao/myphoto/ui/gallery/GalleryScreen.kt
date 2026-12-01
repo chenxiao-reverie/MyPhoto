@@ -64,6 +64,7 @@ import com.chenxiao.myphoto.ui.components.BatchDangerButton
 import com.chenxiao.myphoto.ui.components.EmptyState
 import com.chenxiao.myphoto.ui.components.PermissionGate
 import com.chenxiao.myphoto.ui.components.ScanProgressBar
+import com.chenxiao.myphoto.ui.components.MyPhotoSnackbarHost
 import com.chenxiao.myphoto.ui.components.SelectionCircle
 import com.chenxiao.myphoto.ui.filter.FilterSheet
 import com.chenxiao.myphoto.ui.gallery.GalleryViewModel.GalleryRow
@@ -188,7 +189,7 @@ fun GalleryScreen(
 
         // ---- 多选 BatchActionBar（M2-T3）：压缩占位禁用 + 移入回收站 + 取消 ----
         if (selectionMode) {
-            androidx.compose.material3.SnackbarHost(
+            MyPhotoSnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -214,7 +215,7 @@ fun GalleryScreen(
                 }
             )
         } else {
-            androidx.compose.material3.SnackbarHost(
+            MyPhotoSnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
