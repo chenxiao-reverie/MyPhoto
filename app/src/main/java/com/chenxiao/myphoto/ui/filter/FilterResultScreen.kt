@@ -260,7 +260,11 @@ private fun ResultTopBar(
             IconButton(onClick = { sortMenuOpen = true }) {
                 Icon(Icons.Outlined.Sort, contentDescription = "排序", tint = ink.textSecondary)
             }
-            DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
+            DropdownMenu(
+                expanded = sortMenuOpen,
+                onDismissRequest = { sortMenuOpen = false },
+                containerColor = ink.surface
+            ) {
                 FilterSorts.ordered.forEach { s ->
                     DropdownMenuItem(
                         text = {

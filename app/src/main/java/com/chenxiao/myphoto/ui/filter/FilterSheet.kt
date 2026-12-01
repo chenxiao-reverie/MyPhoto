@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +27,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -76,9 +76,14 @@ fun FilterSheet(
     onDismiss: () -> Unit
 ) {
     val ink = myPhoto()
+    // 真机回归：Sheet 默认「半展开」态只露出内容下半段，键盘顶起后「大小」栏被推出可视区；
+    // M3 1.3.1 在外层 Box 统一消费 imePadding，Sheet 内再加 imePadding 补 0。
+    // 改为整张展开（符合规格 ~78%），键盘弹出时 Sheet 整体上移、可视区收缩，聚焦框随滚动可见。
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = ink.surface,
         shape = ShapeTokens.sheetTop
     ) {
@@ -86,8 +91,6 @@ fun FilterSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 640.dp)
-                // 输入法弹出时可视区收缩（须在 verticalScroll 之外；父已消费则补 0），输入框随滚动进入可视区
-                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = SpacingTokens.pageMargin)
         ) {
@@ -342,7 +345,11 @@ private fun SizeOpRow(spec: FilterSpec, onSpecChange: (FilterSpec) -> Unit) {
                 tint = ink.textSecondary
             )
         }
-        DropdownMenu(expanded = opMenuOpen, onDismissRequest = { opMenuOpen = false }) {
+        DropdownMenu(
+            expanded = opMenuOpen,
+            onDismissRequest = { opMenuOpen = false },
+            containerColor = ink.surface
+        ) {
             listOf(
                 "大于" to SizeOps.GE,          // 大小「大于」按 ≥ 语义（Enums.SizeOps 注）
                 "小于" to SizeOps.LE,

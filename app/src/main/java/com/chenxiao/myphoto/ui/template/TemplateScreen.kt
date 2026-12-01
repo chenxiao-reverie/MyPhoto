@@ -116,7 +116,7 @@ fun TemplateScreen(
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Outlined.MoreVert, contentDescription = "更多", tint = ink.textSecondary)
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = ink.surface) {
                         DropdownMenuItem(
                             text = { Text("恢复内置模板", style = TypeTokens.body) },
                             onClick = {
@@ -372,7 +372,7 @@ private fun SizeTemplateCard(
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Outlined.MoreVert, contentDescription = "更多操作", tint = ink.textSecondary)
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = ink.surface) {
                     DropdownMenuItem(text = { Text("编辑", style = TypeTokens.body) }, onClick = { menuOpen = false; onEdit() })
                     DropdownMenuItem(text = { Text("复制", style = TypeTokens.body) }, onClick = { menuOpen = false; onDuplicate() })
                     DropdownMenuItem(text = { Text("重命名", style = TypeTokens.body) }, onClick = { menuOpen = false; onRename() })
@@ -439,7 +439,7 @@ private fun CompressTemplateCard(
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Outlined.MoreVert, contentDescription = "更多操作", tint = ink.textSecondary)
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = ink.surface) {
                     DropdownMenuItem(
                         text = { Text(if (template.pinned) "取消置顶" else "置顶", style = TypeTokens.body) },
                         onClick = { menuOpen = false; onTogglePin() }

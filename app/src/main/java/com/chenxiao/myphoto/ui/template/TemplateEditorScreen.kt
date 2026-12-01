@@ -275,7 +275,7 @@ private fun OpDropdown(op: String, onOpChange: (String) -> Unit) {
         Text(TemplateDraftCodec.opLabels[op] ?: op, style = TypeTokens.body.copy(color = ink.textPrimary))
         Icon(Icons.Filled.ArrowDropDown, contentDescription = "操作符", tint = ink.textSecondary)
     }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = ink.surface) {
         TemplateDraftCodec.opChoices.forEach { choice ->
             DropdownMenuItem(
                 text = { Text(TemplateDraftCodec.opLabels[choice] ?: choice, style = TypeTokens.body) },
