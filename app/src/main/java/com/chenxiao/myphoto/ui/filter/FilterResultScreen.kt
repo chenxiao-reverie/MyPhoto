@@ -1,7 +1,7 @@
 package com.chenxiao.myphoto.ui.filter
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,7 +58,11 @@ import com.chenxiao.myphoto.data.db.Categories
 import com.chenxiao.myphoto.data.db.MediaItem
 import com.chenxiao.myphoto.data.filter.FilterSorts
 import com.chenxiao.myphoto.ui.common.Format
+import com.chenxiao.myphoto.ui.components.BatchActionBar
+import com.chenxiao.myphoto.ui.components.BatchAccentButton
+import com.chenxiao.myphoto.ui.components.BatchDangerButton
 import com.chenxiao.myphoto.ui.components.EmptyState
+import com.chenxiao.myphoto.ui.components.SelectionCircle
 import com.chenxiao.myphoto.ui.gallery.MediaGridCell
 import com.chenxiao.myphoto.ui.gallery.formatDateKey
 import com.chenxiao.myphoto.ui.gallery.formatDuration
@@ -70,8 +75,8 @@ import java.io.File
 
 /**
  * P3 筛选结果页（UI 规格 §4.P3，P2 与 P6 下钻共用）：
- * 顶栏（返回/标题/排序菜单/列表网格切换）→ 摘要行 → 列表（超限 danger 加粗）或网格。
- * 批量多选 BatchActionBar 属 M2-T3，本页暂不实装。
+ * 顶栏（返回/标题/排序菜单/列表网格切换）→ 摘要行 → 列表（超限 danger 加粗）或网格；
+ * 长按进多选 + BatchActionBar（压缩占位禁用 + 移入回收站，M2-T3）。
  */
 @Composable
 fun FilterResultScreen(
@@ -85,89 +90,139 @@ fun FilterResultScreen(
     val count by viewModel.count.collectAsState()
     val totalBytes by viewModel.totalBytes.collectAsState()
     val lazyPagingItems = viewModel.items.collectAsLazyPagingItems()
+    val selectedIds by viewModel.selectedIds.collectAsState()
+    val selectionMode = selectedIds.isNotEmpty()
+    val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
-    Column(
+    LaunchedEffect(Unit) {
+        viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(ink.bg)
     ) {
-        // ---- 顶栏 ----
-        ResultTopBar(
-            title = viewModel.title,
-            gridMode = gridMode,
-            sort = sort,
-            onToggleMode = { gridMode = !gridMode },
-            onSortChange = viewModel::setSort,
-            onBack = onBack
-        )
-        // ---- 摘要行 ----
-        Text(
-            "${Format.count(count)} 项 · 共 ${Format.bytes(totalBytes)}",
-            style = TypeTokens.meta.copy(color = ink.textSecondary),
-            modifier = Modifier.padding(horizontal = SpacingTokens.pageMargin, vertical = 6.dp)
-        )
-
-        val isInitialEmpty =
-            lazyPagingItems.loadState.refresh is androidx.paging.LoadState.NotLoading &&
-                lazyPagingItems.itemCount == 0
-
-        if (isInitialEmpty) {
-            EmptyState(
-                icon = Icons.Outlined.SearchOff,
-                title = "没有符合条件的文件",
-                subtitle = "调整筛选条件后重试",
-                actionLabel = "调整筛选",
-                onAction = onBack
+        Column(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            // ---- 顶栏 ----
+            ResultTopBar(
+                title = viewModel.title,
+                gridMode = gridMode,
+                sort = sort,
+                onToggleMode = { gridMode = !gridMode },
+                onSortChange = viewModel::setSort,
+                onBack = onBack
             )
-        } else if (gridMode) {
-            // 网格模式：4 列 + 角标同 P1
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(GridTokens.GRID_COLUMNS),
-                horizontalArrangement = Arrangement.spacedBy(GridTokens.gridGap),
-                verticalArrangement = Arrangement.spacedBy(GridTokens.gridGap),
-                contentPadding = PaddingValues(
-                    start = SpacingTokens.pageMargin,
-                    end = SpacingTokens.pageMargin,
-                    bottom = 16.dp
-                ),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(
-                    count = lazyPagingItems.itemCount,
-                    key = lazyPagingItems.itemKey { it.id },
-                    contentType = lazyPagingItems.itemContentType { "media" }
-                ) { index ->
-                    val item = lazyPagingItems[index]
-                    if (item != null) {
-                        MediaGridCell(item = item, onClick = onOpenDetail)
+            // ---- 摘要行 ----
+            Text(
+                "${Format.count(count)} 项 · 共 ${Format.bytes(totalBytes)}",
+                style = TypeTokens.meta.copy(color = ink.textSecondary),
+                modifier = Modifier.padding(horizontal = SpacingTokens.pageMargin, vertical = 6.dp)
+            )
+
+            val isInitialEmpty =
+                lazyPagingItems.loadState.refresh is androidx.paging.LoadState.NotLoading &&
+                    lazyPagingItems.itemCount == 0
+
+            if (isInitialEmpty) {
+                EmptyState(
+                    icon = Icons.Outlined.SearchOff,
+                    title = "没有符合条件的文件",
+                    subtitle = "调整筛选条件后重试",
+                    actionLabel = "调整筛选",
+                    onAction = onBack
+                )
+            } else if (gridMode) {
+                // 网格模式：4 列 + 角标同 P1，长按进多选
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(GridTokens.GRID_COLUMNS),
+                    horizontalArrangement = Arrangement.spacedBy(GridTokens.gridGap),
+                    verticalArrangement = Arrangement.spacedBy(GridTokens.gridGap),
+                    contentPadding = PaddingValues(
+                        start = SpacingTokens.pageMargin,
+                        end = SpacingTokens.pageMargin,
+                        bottom = if (selectionMode) 112.dp else 16.dp
+                    ),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(
+                        count = lazyPagingItems.itemCount,
+                        key = lazyPagingItems.itemKey { it.id },
+                        contentType = lazyPagingItems.itemContentType { "media" }
+                    ) { index ->
+                        val item = lazyPagingItems[index]
+                        if (item != null) {
+                            MediaGridCell(
+                                item = item,
+                                selectionMode = selectionMode,
+                                selected = item.id in selectedIds,
+                                onClick = onOpenDetail,
+                                onToggleSelect = { viewModel.toggleSelection(item.id) },
+                                onLongClick = { viewModel.toggleSelection(item.id) }
+                            )
+                        }
+                    }
+                }
+            } else {
+                // 列表模式（默认）
+                LazyColumn(
+                    contentPadding = PaddingValues(
+                        start = SpacingTokens.pageMargin,
+                        end = SpacingTokens.pageMargin,
+                        bottom = if (selectionMode) 112.dp else 16.dp
+                    ),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(
+                        count = lazyPagingItems.itemCount,
+                        key = lazyPagingItems.itemKey { it.id },
+                        contentType = lazyPagingItems.itemContentType { "media" }
+                    ) { index ->
+                        val item = lazyPagingItems[index]
+                        if (item != null) {
+                            ResultListRow(
+                                item = item,
+                                oversized = viewModel.isOversized(item),
+                                selectionMode = selectionMode,
+                                selected = item.id in selectedIds,
+                                onClick = { onOpenDetail(item.id) },
+                                onToggleSelect = { viewModel.toggleSelection(item.id) }
+                            )
+                        }
                     }
                 }
             }
+        }
+
+        // ---- 多选 BatchActionBar（M2-T3）：相册来源 = 压缩（占位禁用）+ 移入回收站 ----
+        if (selectionMode) {
+            androidx.compose.material3.SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 96.dp)
+            )
+            BatchActionBar(
+                selectedCount = selectedIds.size,
+                onSelectAll = {
+                    viewModel.selectAll(lazyPagingItems.itemSnapshotList.items.map { it.id })
+                },
+                onCancel = viewModel::clearSelection,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                actions = {
+                    Spacer(Modifier.width(4.dp))
+                    BatchAccentButton(label = "压缩", enabled = false, onClick = {})  // M6 接入
+                    Spacer(Modifier.width(8.dp))
+                    BatchDangerButton(label = "移入回收站", onClick = viewModel::moveSelectedToTrash)
+                }
+            )
         } else {
-            // 列表模式（默认）
-            LazyColumn(
-                contentPadding = PaddingValues(
-                    start = SpacingTokens.pageMargin,
-                    end = SpacingTokens.pageMargin,
-                    bottom = 16.dp
-                ),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(
-                    count = lazyPagingItems.itemCount,
-                    key = lazyPagingItems.itemKey { it.id },
-                    contentType = lazyPagingItems.itemContentType { "media" }
-                ) { index ->
-                    val item = lazyPagingItems[index]
-                    if (item != null) {
-                        ResultListRow(
-                            item = item,
-                            oversized = viewModel.isOversized(item),
-                            onClick = { onOpenDetail(item.id) }
-                        )
-                    }
-                }
-            }
+            androidx.compose.material3.SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
     }
 }
@@ -242,13 +297,17 @@ private fun ResultTopBar(
 /**
  * 列表行（UI 规格 P3）：缩略图 56dp + 两行文字——
  * 行 1 文件名；行 2 元数据：大小（超项 danger 加粗）· 日期 · 格式 ·（视频）时长·分辨率。
- * 行尾勾选圈属 M2-T3 批量多选，本卡不实装。
+ * 多选态行尾勾选圈（M2-T3）：点行切换勾选；非多选态长按进入多选。
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ResultListRow(
     item: MediaItem,
     oversized: Boolean,
-    onClick: () -> Unit
+    selectionMode: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onToggleSelect: () -> Unit
 ) {
     val ink = myPhoto()
     val context = LocalContext.current
@@ -256,10 +315,19 @@ private fun ResultListRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(ShapeTokens.card)
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+            .background(if (selected) ink.accentWeak else androidx.compose.ui.graphics.Color.Transparent)
+            .combinedClickable(
+                onClick = { if (selectionMode) onToggleSelect() else onClick() },
+                onLongClick = onToggleSelect
+            )
+            .padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (selectionMode) {
+            Spacer(Modifier.width(8.dp))
+            SelectionCircle(selected = selected)
+            Spacer(Modifier.width(12.dp))
+        }
         if (item.category == Categories.RAW) {
             Box(
                 modifier = Modifier

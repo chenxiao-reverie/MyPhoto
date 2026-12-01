@@ -27,6 +27,13 @@ object Routes {
         return "filterResult/${Uri.encode(json)}/${Uri.encode(title)}"
     }
 
+    // ---- P4 模板管理 / P4b 规则编辑器（M2-T2）；templateId = -1 表示新建 ----
+    const val TEMPLATES = "templates"
+    const val TEMPLATE_EDITOR_ARG_ID = "templateId"
+    const val NEW_TEMPLATE_ID = -1L
+    const val TEMPLATE_EDITOR = "templateEditor/{$TEMPLATE_EDITOR_ARG_ID}"
+    fun templateEditor(templateId: Long): String = "templateEditor/$templateId"
+
     /** 顶层 Tab 集合：底部导航返回栈行为用 */
     val topLevel = listOf(GALLERY, STATS, TRASH)
 }

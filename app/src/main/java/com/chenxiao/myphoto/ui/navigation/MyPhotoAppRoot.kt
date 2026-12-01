@@ -24,6 +24,8 @@ import com.chenxiao.myphoto.ui.detail.DetailScreen
 import com.chenxiao.myphoto.ui.filter.FilterResultScreen
 import com.chenxiao.myphoto.ui.gallery.GalleryScreen
 import com.chenxiao.myphoto.ui.stats.StatsScreen
+import com.chenxiao.myphoto.ui.template.TemplateEditorScreen
+import com.chenxiao.myphoto.ui.template.TemplateScreen
 import com.chenxiao.myphoto.ui.trash.TrashScreen
 import com.chenxiao.myphoto.ui.theme.myPhoto
 
@@ -75,11 +77,27 @@ fun MyPhotoAppRoot() {
                     onOpenDetail = { itemId -> navController.navigate(Routes.detail(itemId)) },
                     onOpenFilterResult = { spec, title ->
                         navController.navigate(Routes.filterResult(spec, title))
-                    }
+                    },
+                    onOpenTemplates = { navController.navigate(Routes.TEMPLATES) }
                 )
             }
             composable(Routes.STATS) { StatsScreen() }
             composable(Routes.TRASH) { TrashScreen() }
+            composable(Routes.TEMPLATES) {
+                TemplateScreen(
+                    onBack = { navController.popBackStack() },
+                    onEditTemplate = { id -> navController.navigate(Routes.templateEditor(id)) },
+                    onCreateTemplate = { navController.navigate(Routes.templateEditor(Routes.NEW_TEMPLATE_ID)) }
+                )
+            }
+            composable(
+                route = Routes.TEMPLATE_EDITOR,
+                arguments = listOf(
+                    navArgument(Routes.TEMPLATE_EDITOR_ARG_ID) { type = NavType.LongType }
+                )
+            ) {
+                TemplateEditorScreen(onBack = { navController.popBackStack() })
+            }
             composable(
                 route = Routes.FILTER_RESULT,
                 arguments = listOf(

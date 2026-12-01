@@ -1,7 +1,7 @@
 package com.chenxiao.myphoto.ui.gallery
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,21 +14,30 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items as lazyRowItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,9 +58,13 @@ import androidx.paging.compose.itemKey
 import coil3.compose.AsyncImage
 import com.chenxiao.myphoto.data.db.Categories
 import com.chenxiao.myphoto.data.db.MediaItem
+import com.chenxiao.myphoto.ui.components.BatchActionBar
+import com.chenxiao.myphoto.ui.components.BatchAccentButton
+import com.chenxiao.myphoto.ui.components.BatchDangerButton
 import com.chenxiao.myphoto.ui.components.EmptyState
 import com.chenxiao.myphoto.ui.components.PermissionGate
 import com.chenxiao.myphoto.ui.components.ScanProgressBar
+import com.chenxiao.myphoto.ui.components.SelectionCircle
 import com.chenxiao.myphoto.ui.filter.FilterSheet
 import com.chenxiao.myphoto.ui.gallery.GalleryViewModel.GalleryRow
 import com.chenxiao.myphoto.ui.gallery.GalleryViewModel.ScanUiState
@@ -65,22 +78,29 @@ import java.util.Locale
 
 /**
  * P1 相册主页（UI 规格 §4.P1）：
- * 状态条区 → 顶栏 →（模板胶囊行 M2）→ 日期分组网格 → 角标体系 → 下拉刷新 → 空态/权限态。
+ * 状态条区 → 顶栏 → 模板胶囊行（M2-T4）→ 日期分组网格 → 角标体系 → 下拉刷新 → 空态/权限态；
+ * 长按进多选 + BatchActionBar（M2-T3）。
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun GalleryScreen(
     onOpenDetail: (Long) -> Unit,
     onOpenFilterResult: (spec: com.chenxiao.myphoto.data.filter.FilterSpec, title: String) -> Unit,
+    onOpenTemplates: () -> Unit,
     viewModel: GalleryViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
     val ink = myPhoto()
     val hasPermission by viewModel.hasPermission.collectAsState()
     var showFilterSheet by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
     // ON_RESUME 权限自检：从系统授权页返回后自动检测并进入扫描（M1-T3 DoD）
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshPermission()
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
     }
 
     if (!hasPermission) {
@@ -92,59 +112,112 @@ fun GalleryScreen(
     val headerCounts by viewModel.headerCounts.collectAsState()
     val lazyItems: LazyPagingItems<GalleryRow> = viewModel.galleryRows.collectAsLazyPagingItems()
     val isScanning = scanState is ScanUiState.Running
+    val selectedIds by viewModel.selectedIds.collectAsState()
+    val selectionMode = selectedIds.isNotEmpty()
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(ink.bg)
     ) {
-        // ---- 顶栏 ----
-        val filterActive by viewModel.filterActive.collectAsState()
-        GalleryTopBar(
-            filterActive = filterActive,
-            onOpenFilter = { showFilterSheet = true }
-        )
-        // ---- 状态条区（扫描中显示，完成后消失）----
-        if (scanState is ScanUiState.Running) {
-            val running = scanState as ScanUiState.Running
-            ScanProgressBar(scannedCount = running.scanned, totalCount = running.total)
-        }
+        Column(modifier = Modifier.fillMaxSize()) {
+            // ---- 顶栏 ----
+            val filterActive by viewModel.filterActive.collectAsState()
+            GalleryTopBar(
+                filterActive = filterActive,
+                onOpenFilter = { showFilterSheet = true }
+            )
+            // ---- 状态条区（扫描中显示，完成后消失）----
+            if (scanState is ScanUiState.Running) {
+                val running = scanState as ScanUiState.Running
+                ScanProgressBar(scannedCount = running.scanned, totalCount = running.total)
+            }
+            // ---- 模板胶囊行（M2-T4）：pinned 模板按 sortIndex + 「管理模板」入口 ----
+            val spec by viewModel.filterSpec.collectAsState()
+            val pinnedTemplates by viewModel.pinnedTemplates.collectAsState()
+            TemplateCapsuleRow(
+                templates = pinnedTemplates,
+                activeTemplateId = spec.templateId,
+                onApply = { tpl ->
+                    val applied = viewModel.applyTemplate(tpl)
+                    onOpenFilterResult(applied, tpl.name)
+                },
+                onManage = onOpenTemplates
+            )
 
-        // ---- 网格 / 空态 + 下拉增量刷新 ----
-        PullToRefreshBox(
-            isRefreshing = isScanning,
-            onRefresh = viewModel::refresh,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            val isInitialEmpty =
-                lazyItems.loadState.refresh is androidx.paging.LoadState.NotLoading &&
-                    lazyItems.itemCount == 0
-            if (isInitialEmpty && !isScanning) {
-                EmptyState(
-                    icon = Icons.Outlined.PhotoLibrary,
-                    title = "还没有建立索引",
-                    subtitle = "扫描本机照片与视频后开始浏览",
-                    actionLabel = "立即扫描",
-                    onAction = viewModel::refresh
-                )
-            } else if (lazyItems.itemCount == 0 && isScanning) {
-                // 首扫进行中且尚无数据：中央计数提示（网格展示已入库部分——首批入库即出现）
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "正在建立索引，稍候…",
-                        style = TypeTokens.meta.copy(color = ink.textSecondary)
+            // ---- 网格 / 空态 + 下拉增量刷新 ----
+            PullToRefreshBox(
+                isRefreshing = isScanning,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                val isInitialEmpty =
+                    lazyItems.loadState.refresh is androidx.paging.LoadState.NotLoading &&
+                        lazyItems.itemCount == 0
+                if (isInitialEmpty && !isScanning) {
+                    EmptyState(
+                        icon = Icons.Outlined.PhotoLibrary,
+                        title = "还没有建立索引",
+                        subtitle = "扫描本机照片与视频后开始浏览",
+                        actionLabel = "立即扫描",
+                        onAction = viewModel::refresh
+                    )
+                } else if (lazyItems.itemCount == 0 && isScanning) {
+                    // 首扫进行中且尚无数据：中央计数提示（网格展示已入库部分——首批入库即出现）
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "正在建立索引，稍候…",
+                            style = TypeTokens.meta.copy(color = ink.textSecondary)
+                        )
+                    }
+                } else {
+                    MediaGrid(
+                        lazyItems = lazyItems,
+                        headerCounts = headerCounts,
+                        selectionMode = selectionMode,
+                        selectedIds = selectedIds,
+                        onToggleSelect = viewModel::toggleSelection,
+                        onOpenDetail = onOpenDetail
                     )
                 }
-            } else {
-                MediaGrid(
-                    lazyItems = lazyItems,
-                    headerCounts = headerCounts,
-                    onOpenDetail = onOpenDetail
-                )
             }
+        }
+
+        // ---- 多选 BatchActionBar（M2-T3）：压缩占位禁用 + 移入回收站 + 取消 ----
+        if (selectionMode) {
+            androidx.compose.material3.SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 96.dp)
+            )
+            BatchActionBar(
+                selectedCount = selectedIds.size,
+                onSelectAll = {
+                    // 全选当前已加载项（Paging 未加载部分随滚动继续勾选）
+                    viewModel.selectAll(
+                        lazyItems.itemSnapshotList.items
+                            .filterIsInstance<GalleryRow.Cell>()
+                            .map { it.item.id }
+                    )
+                },
+                onCancel = viewModel::clearSelection,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                actions = {
+                    Spacer(Modifier.width(4.dp))
+                    BatchAccentButton(label = "压缩", enabled = false, onClick = {})  // M6 接入
+                    Spacer(Modifier.width(8.dp))
+                    BatchDangerButton(label = "移入回收站", onClick = viewModel::moveSelectedToTrash)
+                }
+            )
+        } else {
+            androidx.compose.material3.SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
     }
     // ---- P2 筛选面板（M2-T1）：关闭后条件保留，tune 保持激活 ----
@@ -165,6 +238,63 @@ fun GalleryScreen(
             },
             onDismiss = { showFilterSheet = false }
         )
+    }
+}
+
+// ---- 模板胶囊行（UI 规格 P1 §3，M2-T4）：横向滚动高 36dp；选中态 accentWeak/accent；末尾「管理模板」----
+
+@Composable
+private fun TemplateCapsuleRow(
+    templates: List<com.chenxiao.myphoto.data.db.SizeTemplate>,
+    activeTemplateId: Long?,
+    onApply: (com.chenxiao.myphoto.data.db.SizeTemplate) -> Unit,
+    onManage: () -> Unit
+) {
+    val ink = myPhoto()
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        contentPadding = PaddingValues(horizontal = SpacingTokens.pageMargin),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        lazyRowItems(templates, key = { it.id }) { tpl ->
+            FilterChip(
+                selected = activeTemplateId == tpl.id,
+                onClick = { onApply(tpl) },
+                label = { Text(tpl.name, style = TypeTokens.body, maxLines = 1) },
+                shape = ShapeTokens.chip,
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = ink.chipBg,
+                    selectedContainerColor = ink.accentWeak,
+                    selectedLabelColor = ink.accent
+                )
+            )
+        }
+        item {
+            AssistChip(
+                onClick = onManage,
+                label = { Text("管理模板", style = TypeTokens.body) },
+                leadingIcon = {
+                    Icon(
+                        Icons.Outlined.PushPin,
+                        contentDescription = null,
+                        tint = ink.textSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                shape = ShapeTokens.chip,
+                colors = AssistChipDefaults.assistChipColors(
+                    containerColor = ink.surface,
+                    labelColor = ink.textSecondary
+                ),
+                border = AssistChipDefaults.assistChipBorder(
+                    enabled = true,
+                    borderColor = ink.outline
+                )
+            )
+        }
     }
 }
 
@@ -217,6 +347,9 @@ private fun GalleryTopBar(filterActive: Boolean, onOpenFilter: () -> Unit) {
 private fun MediaGrid(
     lazyItems: LazyPagingItems<GalleryRow>,
     headerCounts: Map<String, Int>,
+    selectionMode: Boolean,
+    selectedIds: Set<Long>,
+    onToggleSelect: (Long) -> Unit,
     onOpenDetail: (Long) -> Unit
 ) {
     LazyVerticalGrid(
@@ -252,7 +385,14 @@ private fun MediaGrid(
                     dayKey = row.dayKey,
                     count = headerCounts[row.dayKey]
                 )
-                is GalleryRow.Cell -> MediaGridCell(item = row.item, onClick = onOpenDetail)
+                is GalleryRow.Cell -> MediaGridCell(
+                    item = row.item,
+                    selectionMode = selectionMode,
+                    selected = row.item.id in selectedIds,
+                    onClick = { onOpenDetail(row.item.id) },
+                    onToggleSelect = { onToggleSelect(row.item.id) },
+                    onLongClick = { onToggleSelect(row.item.id) }
+                )
                 null -> Box(Modifier.size(0.dp))
             }
         }
@@ -293,10 +433,18 @@ private fun DateHeaderRow(dayKey: String, count: Int?) {
     }
 }
 
-// ---- 照片格：1:1 + 角标体系（LIVE 左下 / 时长右下 / RAW 右上）----
+// ---- 照片格：1:1 + 角标体系（LIVE 左下 / 时长右下 / RAW 右上）；多选态右上角换勾选圈（M2-T3）----
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun MediaGridCell(item: MediaItem, onClick: (Long) -> Unit) {
+fun MediaGridCell(
+    item: MediaItem,
+    onClick: (Long) -> Unit,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null
+) {
     val ink = myPhoto()
     val context = LocalContext.current
     Box(
@@ -304,7 +452,10 @@ fun MediaGridCell(item: MediaItem, onClick: (Long) -> Unit) {
             .aspectRatio(1f)
             .clip(ShapeTokens.thumb)
             .background(ink.outline)   // 占位底色（§2.5：浅灰 outline）
-            .clickable { onClick(item.id) }
+            .combinedClickable(
+                onClick = { if (selectionMode && onToggleSelect != null) onToggleSelect() else onClick(item.id) },
+                onLongClick = onLongClick
+            )
     ) {
         if (item.category == Categories.RAW) {
             // M1-T5：RAW 嵌入预览 M3 接入（RawPreviewExtractor）；先占位图标
@@ -335,8 +486,23 @@ fun MediaGridCell(item: MediaItem, onClick: (Long) -> Unit) {
                     .padding(4.dp)
             )
         }
-        // 右上 RAW 角标
-        if (item.category == Categories.RAW) {
+        // 多选态：未选项压暗，右上角勾选圈替代 RAW 角标
+        if (selectionMode) {
+            if (!selected) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f))
+                )
+            }
+            SelectionCircle(
+                selected = selected,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+            )
+        } else if (item.category == Categories.RAW) {
+            // 右上 RAW 角标
             GridBadge(
                 text = "RAW",
                 modifier = Modifier

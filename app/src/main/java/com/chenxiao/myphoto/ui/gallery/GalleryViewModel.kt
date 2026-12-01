@@ -16,12 +16,15 @@ import com.chenxiao.myphoto.data.filter.FilterQueryBuilder
 import com.chenxiao.myphoto.data.filter.FilterSpec
 import com.chenxiao.myphoto.data.repository.FilterRepository
 import com.chenxiao.myphoto.data.repository.MediaRepository
+import com.chenxiao.myphoto.data.repository.TrashRepository
 import com.chenxiao.myphoto.data.scanner.ScanScheduler
 import com.chenxiao.myphoto.worker.ScanWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -30,15 +33,19 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * 相册主页 VM（P1）：权限态 / 扫描进度 / 日期分组网格 / 底栏回收站圆点 / 筛选条件（M2-T1）。
+ * 相册主页 VM（P1）：权限态 / 扫描进度 / 日期分组网格 / 底栏回收站圆点 /
+ * 筛选条件（M2-T1）/ 批量多选（M2-T3）/ 胶囊行一键应用（M2-T4）。
  */
 @HiltViewModel
 class GalleryViewModel @Inject constructor(
     private val mediaRepository: MediaRepository,
     private val filterRepository: FilterRepository,
+    private val trashRepository: TrashRepository,
     private val scanScheduler: ScanScheduler,
     workManager: WorkManager
 ) : ViewModel() {
@@ -137,6 +144,49 @@ class GalleryViewModel @Inject constructor(
 
     fun resetFilter() {
         filterSpec.value = FilterSpec()
+    }
+
+    /** 主页胶囊行一键应用（M2-T4，北极星 ≤2 击）：以模板为唯一条件直达 P3 */
+    fun applyTemplate(template: SizeTemplate): FilterSpec {
+        val spec = FilterSpec(templateId = template.id)
+        filterSpec.value = spec
+        return spec
+    }
+
+    // ---- 批量多选（M2-T3，UI 规格 §5 BatchActionBar）：非空即多选态 ----
+    private val _selectedIds = MutableStateFlow<Set<Long>>(emptySet())
+    val selectedIds: StateFlow<Set<Long>> = _selectedIds
+
+    /** 一次性提示（Snackbar） */
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val messages: SharedFlow<String> = _messages
+
+    fun toggleSelection(id: Long) {
+        _selectedIds.update { ids -> if (id in ids) ids - id else ids + id }
+    }
+
+    fun selectAll(ids: Collection<Long>) {
+        _selectedIds.update { it + ids }
+    }
+
+    fun clearSelection() {
+        _selectedIds.value = emptySet()
+    }
+
+    /** 移入回收站（方案书 §16.5 最小链路；失败不中断，Snackbar danger） */
+    fun moveSelectedToTrash() {
+        val ids = _selectedIds.value.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val result = trashRepository.moveToTrash(ids)
+            _selectedIds.value = emptySet()
+            _messages.tryEmit(
+                when {
+                    result.failed > 0 -> "无法移入回收站：${result.error ?: "未知原因"}（${result.failed} 项失败）"
+                    else -> "已移入回收站 ${result.moved} 项"
+                }
+            )
+        }
     }
 
     init {

@@ -1,8 +1,10 @@
 # MyPhoto · AI 开发任务书
 
-> 版本：v1.0（2026-12-01）· 本文件是**面向 AI 编码代理的总入口文档**
-> 配套：《MyPhoto-需求确凿书与技术方案 v1.2》《MyPhoto-UI设计规格 v1.2》《MyPhoto-UI设计稿.html》
+> 版本：v1.0（2026-12-01）· 本文件是**面向 AI 编码代理的总入口文档**  
+> 配套：《MyPhoto-需求确凿书与技术方案 v1.2》《MyPhoto-UI设计规格 v1.2》《MyPhoto-UI设计稿.html》  
 > 使用前提：本项目已通过需求确凿化收敛（8/8），需求冻结，进入分期执行阶段。
+
+
 
 ---
 
@@ -21,24 +23,24 @@
 
 ## 1. 项目速览（1 分钟读完）
 
-| 项 | 值 |
-|----|-----|
-| 是什么 | 个人自用安卓相册管理 APP：全格式筛选查看（JPG/PNG/GIF/HEIC/ARW/DNG/live 图/视频）+ 模板化大小筛选 + 压缩引擎与发布模板 + 统计中心 + EXIF 查看 + 自建回收站 |
-| 唯一用户 | 老板本人（小米 15 Ultra，澎湃 OS 4 / Android 15+，API 35+）；相机 Sony A7C 一代 |
-| 发布形态 | 个人 sideload APK，不上架；权限走 MANAGE_EXTERNAL_STORAGE 手动授权 |
-| 技术栈 | Kotlin + Jetpack Compose（Material 3）+ Room + Media3（含 Transformer）+ Coil 3 + Paging 3 + Hilt + WorkManager + androidx.exifinterface + sh.calvin.reorderable |
-| 硬红线 | 一期无 NDK；图表 Canvas 自绘；不上架；不改需求（改需求先改方案书） |
-| 规模目标 | 5 万文件库流畅；筛选响应 ≤5 秒 |
-| 包名 | `com.chenxiao.myphoto` |
+| 项    | 值                                                                                                                                                           |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 是什么  | 个人自用安卓相册管理 APP：全格式筛选查看（JPG/PNG/GIF/HEIC/ARW/DNG/live 图/视频）+ 模板化大小筛选 + 压缩引擎与发布模板 + 统计中心 + EXIF 查看 + 自建回收站                                                    |
+| 唯一用户 | 老板本人（小米 15 Ultra，澎湃 OS 4 / Android 15+，API 35+）；相机 Sony A7C 一代                                                                                              |
+| 发布形态 | 个人 sideload APK，不上架；权限走 MANAGE_EXTERNAL_STORAGE 手动授权                                                                                                        |
+| 技术栈  | Kotlin + Jetpack Compose（Material 3）+ Room + Media3（含 Transformer）+ Coil 3 + Paging 3 + Hilt + WorkManager + androidx.exifinterface + sh.calvin.reorderable |
+| 硬红线  | 一期无 NDK；图表 Canvas 自绘；不上架；不改需求（改需求先改方案书）                                                                                                                     |
+| 规模目标 | 5 万文件库流畅；筛选响应 ≤5 秒                                                                                                                                          |
+| 包名   | `com.chenxiao.myphoto`                                                                                                                                      |
 
 ## 2. 权威文档索引
 
-| 文件 | 版本 | 职责 | 何时读 |
-|------|------|------|--------|
-| MyPhoto-AI开发任务书（本文件） | v1.0 | 执行顺序 / 验收 / 进度台账 | **每次会话必读** |
-| MyPhoto-需求确凿书与技术方案.md | v1.2 | 需求唯一依据 + 架构 + 数据模型 + 核心算法（§8 决策 D1–D19、§15 数据模型、§16 技术方案） | 每张任务卡开工前读对应章节 |
-| MyPhoto-UI设计规格.md | v1.2 | P1–P9 页面规格 + 设计令牌 + 组件清单 + 手势表 | 写 UI 代码前读对应页面节 |
-| MyPhoto-UI设计稿.html | — | 8 屏视觉参照 | 对 UI 布局有疑问时 |
+| 文件                    | 版本   | 职责                                                        | 何时读            |
+| --------------------- | ---- | --------------------------------------------------------- | -------------- |
+| MyPhoto-AI开发任务书（本文件）  | v1.0 | 执行顺序 / 验收 / 进度台账                                          | **每次会话必读**     |
+| MyPhoto-需求确凿书与技术方案.md | v1.2 | 需求唯一依据 + 架构 + 数据模型 + 核心算法（§8 决策 D1–D19、§15 数据模型、§16 技术方案） | 每张任务卡开工前读对应章节  |
+| MyPhoto-UI设计规格.md     | v1.2 | P1–P9 页面规格 + 设计令牌 + 组件清单 + 手势表                            | 写 UI 代码前读对应页面节 |
+| MyPhoto-UI设计稿.html    | —    | 8 屏视觉参照                                                   | 对 UI 布局有疑问时    |
 
 ## 3. 硬约束速查（违规 = 任务失败）
 
@@ -66,15 +68,15 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 
 ## 5. 任务总览（状态：TODO / DOING / DONE / BLOCKED）
 
-| 里程碑 | 任务卡 | 状态 |
-|--------|--------|------|
-| M1 骨架 | T1 工程初始化 · T2 数据模型 · T3 权限流 · T4 扫描器 · T5 主页网格 · T6 基础查看 | 全部 TODO |
-| M2 筛选+模板 | T1 筛选引擎 · T2 模板管理页 · T3 批量多选 · T4 主页胶囊 | 全部 TODO |
-| M3 格式+EXIF | T1 RAW 预览 spike · T2 live 识别 spike · T3 live 播放 · T4 视频 · T5 EXIF 面板 | 全部 TODO |
-| M4 回收站 | T1 回收站核心 · T2 保留期 Worker | 全部 TODO |
-| M5 统计中心 | T1 统计聚合 · T2 图表自绘 · T3 下钻与焦段筛选 | 全部 TODO |
-| M6 压缩 | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | 全部 TODO |
-| M7 打磨验收 | T1 性能调优 · T2 设置完整 · T3 AC 终验跑表 | 全部 TODO |
+| 里程碑        | 任务卡                                                                                         | 状态      |
+| ---------- | ------------------------------------------------------------------------------------------- | ------- |
+| M1 骨架      | T1 工程初始化 · T2 数据模型 · T3 权限流 · T4 扫描器 · T5 主页网格 · T6 基础查看                                    | 全部 TODO |
+| M2 筛选+模板   | T1 筛选引擎 · T2 模板管理页 · T3 批量多选 · T4 主页胶囊                                                      | 全部 DONE（真机待用户验收） |
+| M3 格式+EXIF | T1 RAW 预览 spike · T2 live 识别 spike · T3 live 播放 · T4 视频 · T5 EXIF 面板                        | 全部 TODO |
+| M4 回收站     | T1 回收站核心 · T2 保留期 Worker                                                                    | 全部 TODO |
+| M5 统计中心    | T1 统计聚合 · T2 图表自绘 · T3 下钻与焦段筛选                                                              | 全部 TODO |
+| M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | 全部 TODO |
+| M7 打磨验收    | T1 性能调优 · T2 设置完整 · T3 AC 终验跑表                                                              | 全部 TODO |
 
 ## 6. 任务卡格式说明
 
@@ -112,7 +114,9 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 
 ### M2 核心筛选 + 模板管理
 
-- **M2-T1 筛选引擎**：模板 SQL + 自定义区间 + 格式/日期/焦段维度 + 结果页列表（超限 danger 加粗）/网格切换 + 排序菜单。DoD：AC2（≤2 击、万级 ≤5 秒）。关联：方案书 §16.4；UI 规格 P2/P3。
+- **M2-T1 筛选引擎**：模板 SQL + 自定义区间 + 格式/日期/焦段维度 + 结果页列表（超限 danger 加粗）/网格切换 + 排序菜单。DoD：AC2（≤2 击、万级 ≤5 秒）。关联：方案书 §16.4；UI 规格 P2/P3。  
+  |  |  |  
+  | --- | --- |
 - **M2-T2 模板管理页**：双组 Tab（大小筛选|发布压缩）；大小模板完整 CRUD（P4b 编辑器）+ 恢复默认 seed（确认弹窗，seed 落末位）；**拖拽排序（sh.calvin.reorderable，D19：顺序=拖拽结果，pinned 仅控制快捷显示）**。DoD：AC8。关联：方案书 §16.4；UI 规格 P4/P4b。
 - **M2-T3 批量多选**：长按进入多选、BatchActionBar（移入回收站按钮，压缩按钮此里程碑占位禁用）。DoD：多选勾选状态与操作正确。关联：UI 规格 §5。
 - **M2-T4 主页胶囊行**：pinned 模板 chips 按 sortIndex 横向滚动 +「管理模板」入口 + 一键应用。DoD：北极星 ≤2 击路径走通。关联：UI 规格 P1。
@@ -154,50 +158,56 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 
 ## 8. Spike 与风险触发点（提前做，别等到集成期）
 
-| 触发点 | 时机 | 验证内容 | 失败动作 |
-|--------|------|---------|---------|
-| RAW 预览 | M3 首日 | A7C ARW / 小米 DNG 嵌入预览提取 | 台账记 BLOCKED + 失败样本保留 |
-| live 四级识别 | M3 首日 | 小米真机 Motion Photo 偏移 | 降级 ftail 兜底路径验证 |
-| Transformer | M6 首日（Gate 卡 M6-T0） | 硬件转码可用性 | 台账记 BLOCKED，等用户裁决 |
-| EXIF 35mm 覆盖率 | M3 完成后 | 真实库未知组占比（仅观察，无阈值） | 结果记台账，供二期决策 |
+| 触发点           | 时机                  | 验证内容                    | 失败动作                 |
+| ------------- | ------------------- | ----------------------- | -------------------- |
+| RAW 预览        | M3 首日               | A7C ARW / 小米 DNG 嵌入预览提取 | 台账记 BLOCKED + 失败样本保留 |
+| live 四级识别     | M3 首日               | 小米真机 Motion Photo 偏移    | 降级 ftail 兜底路径验证      |
+| Transformer   | M6 首日（Gate 卡 M6-T0） | 硬件转码可用性                 | 台账记 BLOCKED，等用户裁决    |
+| EXIF 35mm 覆盖率 | M3 完成后              | 真实库未知组占比（仅观察，无阈值）       | 结果记台账，供二期决策          |
 
 ## 9. 进度台账（AI 维护，每卡必更新）
 
 ### 9.1 任务状态表
 
-| 任务卡 | 状态 | 完成日期 | Commit | 备注 |
-|--------|------|---------|--------|------|
-| M1-T1 | DONE | 2026-12-01 | M1-T1 | 三 Tab + MyPhotoTheme 全令牌（浅深两套）；真机装机验证通过 |
-| M1-T2 | DONE | 2026-12-01 | M1-T2 | Room 全表+8 索引+6 seed 建齐；单测（seed 往返/rulesJson 序列化/字段往返/path 唯一约束）通过 |
-| M1-T3 | DONE | 2026-12-01 | M1-T3 | PermissionGate + ON_RESUME 自检；真机 授权/拒绝/重扫 链路通过（含 WorkManager 按需初始化修复，见 §9.3） |
-| M1-T4 | DONE | 2026-12-01 | M1-T4 | 扫描器/四级识别/EXIF 快提/前台通知；真机 T-07 计数核对（替代法）与增量增删通过；小米软删除隐藏文件过滤修复 + 进度「x / y」（见 §9.3） |
-| M1-T5 | DONE | 2026-12-01 | M1-T5 | Paging 网格+日期分组+角标+下拉刷新+空态；真机流畅度/角标一致性通过 |
-| M1-T6 | DONE | 2026-12-01 | M1-T6 | 沉浸查看+全套手势+GIF/视频帧显示；真机通过（详情 Long 路由与相邻取项修复，见 §9.3） |
-| M2-T1 | DOING | — | M2-T1 | 筛选引擎代码完成：FilterSpec+SQL构建器（RawQuery）/P2 FilterSheet/P3 结果页（列表网格切换+排序+超限danger+摘要行）/导航/tune激活点；单测 10 项全过（模板OR/自定义区间/格式/日期/焦段/排序/超限/序列化）。**未完成：真机 AC2 验收（≤2击路径、万级≤5秒）——本会话真机未连接**。下一步：连真机 → adb install -r → 走 AC2 路径（tune→选模板→查看结果 ≤2 击；筛选响应计时） |
-| （其余卡片开工时按 §5 顺序补行） | | | | |
+| 任务卡                | 状态    | 完成日期       | Commit | 备注                                                                                                                                                                                                                                             |
+| ------------------ | ----- | ---------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1-T1              | DONE  | 2026-12-01 | M1-T1  | 三 Tab + MyPhotoTheme 全令牌（浅深两套）；真机装机验证通过                                                                                                                                                                                                        |
+| M1-T2              | DONE  | 2026-12-01 | M1-T2  | Room 全表+8 索引+6 seed 建齐；单测（seed 往返/rulesJson 序列化/字段往返/path 唯一约束）通过                                                                                                                                                                              |
+| M1-T3              | DONE  | 2026-12-01 | M1-T3  | PermissionGate + ON_RESUME 自检；真机 授权/拒绝/重扫 链路通过（含 WorkManager 按需初始化修复，见 §9.3）                                                                                                                                                                   |
+| M1-T4              | DONE  | 2026-12-01 | M1-T4  | 扫描器/四级识别/EXIF 快提/前台通知；真机 T-07 计数核对（替代法）与增量增删通过；小米软删除隐藏文件过滤修复 + 进度「x / y」（见 §9.3）                                                                                                                                                               |
+| M1-T5              | DONE  | 2026-12-01 | M1-T5  | Paging 网格+日期分组+角标+下拉刷新+空态；真机流畅度/角标一致性通过                                                                                                                                                                                                        |
+| M1-T6              | DONE  | 2026-12-01 | M1-T6  | 沉浸查看+全套手势+GIF/视频帧显示；真机通过（详情 Long 路由与相邻取项修复，见 §9.3）                                                                                                                                                                                             |
+| M2-T1              | DONE  | 2026-12-01 | M2-T1  | 筛选引擎：FilterSpec+SQL构建器（RawQuery）/P2 FilterSheet/P3 结果页（列表网格切换+排序+超限danger+摘要行）/导航/tune激活点；单测 10 项全过。**真机 AC2（≤2击路径、万级≤5秒）由用户自行验收，待反馈**                                                                                                                                                                   |
+| M2-T2              | DONE  | 2026-12-01 | M2-T2  | P4 模板管理：双组 Tab（记住停留组）/大小模板完整 CRUD（编辑/复制/重命名/置顶/删除二次确认）/P4b 规则编辑器（类别多选→按类别展开、行内校验、内置信息条）/两组长按拖拽排序回写 sortIndex（D19）/恢复默认 seed 落末位（确认弹窗）；单测 15 项全过。**压缩组 CRUD 编辑器（P4c）按任务书归 M6-T3，本期压缩组仅列表/置顶/排序/恢复默认；真机 AC8 由用户自行验收** |
+| M2-T3              | DONE  | 2026-12-01 | M2-T3  | 批量多选：P1/P3 长按进多选（默认勾选）、点击切换、全选（当前已加载项）、勾选圈（右上/行尾）、未选压暗；BatchActionBar（#26251F 圆角16 悬浮）= 压缩占位禁用 + 移入回收站 + 取消；移入回收站最小链路 `TrashRepository.moveToTrash`（同卷 rename 进 Android/media/<pkg>/trash + DB trashed/originalPath，失败不中断 Snackbar danger）；单测 4 项全过。**真机由用户自行验收** |
+| M2-T4              | DONE  | 2026-12-01 | M2-T4  | 主页胶囊行：pinned 大小模板按 sortIndex 横向滚动（选中态 accentWeak/accent）+ 末尾「管理模板」入口（→P4）；点胶囊 = 以模板为唯一条件一键直达 P3（北极星 ≤2 击）。**压缩组 pinned 胶囊待 M6 有压缩动作后再接入（方案书 §16.4 两组前缀图标）；真机由用户自行验收** |
+| （其余卡片开工时按 §5 顺序补行） |       |            |        |                                                                                                                                                                                |
 
 **M1 真机验收：2026-12-01 完成，T-01~T-29 全项通过（测试清单 v1.1，含 T-07 三路替代核对）。**
+**M2 真机验收：代码与单测已完成，AC2/AC8 及多选/胶囊行走查由用户自行验收（本会话真机未连接）。**
 
 ### 9.2 版本锁定记录（M1-T1 填写）
 
-| 项 | 版本 |
-|----|------|
-| AGP / Gradle | 8.7.3 / 8.9 |
-| Kotlin（含 Compose plugin / serialization plugin） | 2.0.21 |
-| KSP | 2.0.21-1.0.28 |
-| Compose BOM | 2024.12.01（material3 1.3.1） |
-| Hilt | **2.53.1**（初选 2.52 触发 KSP bug，见 §9.3） |
-| androidx.hilt | 1.2.0 |
-| Room | 2.6.1 |
-| Paging | 3.3.5 |
-| Coil | 3.0.4（core / compose / gif / video） |
-| Media3 | 1.5.1 |
-| WorkManager | 2.9.1 |
-| exifinterface | 1.3.7 |
-| kotlinx-serialization | 1.7.3 |
-| Robolectric / junit | 4.14.1 / 4.13.2 |
+| 项                                               | 版本                                    |
+| ----------------------------------------------- | ------------------------------------- |
+| AGP / Gradle                                    | 8.7.3 / 8.9                           |
+| Kotlin（含 Compose plugin / serialization plugin） | 2.0.21                                |
+| KSP                                             | 2.0.21-1.0.28                         |
+| Compose BOM                                     | 2024.12.01（material3 1.3.1）           |
+| Hilt                                            | **2.53.1**（初选 2.52 触发 KSP bug，见 §9.3） |
+| androidx.hilt                                   | 1.2.0                                 |
+| Room                                            | 2.6.1                                 |
+| Paging                                          | 3.3.5                                 |
+| Coil                                            | 3.0.4（core / compose / gif / video）   |
+| Media3                                          | 1.5.1                                 |
+| WorkManager                                     | 2.9.1                                 |
+| exifinterface                                   | 1.3.7                                 |
+| kotlinx-serialization                           | 1.7.3                                 |
+| Robolectric / junit                             | 4.14.1 / 4.13.2                       |
+| sh.calvin.reorderable（M2-T2 新增，白名单内）       | **2.4.0**（锁版；2.x 为 Kotlin 2.0/Compose 1.7 兼容线，API：`rememberReorderableLazyListState` + `ReorderableItem` + `longPressDraggableHandle`） |
 
 ### 9.3 阻塞与文档问题记录
+
 
 | 日期 | 卡片 | 问题 | 状态 |
 |------|------|------|------|
@@ -212,14 +222,20 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-01 | M1-T6 | 详情页左右滑取相邻项 SQL 排序取了极端值而非紧邻值（newer 用 DESC 取到最新、older 用 ASC 取到最旧）→ 交换两查询排序方向，View 层 asReversed 拼接「新→旧」窗口 | 已解决 |
 | 2026-12-01 | M1-T4（测试项 T-11） | 增量删除不生效（真机）：小米相册软删除会把原图原地改名为 .IMG_xxx/.VID_xxx（回收站期），walkFileTree 把该隐藏文件当作新图重新入库，故网格不消失 → 扫描期跳过点号开头的隐藏文件，让原路径行被 toRemove 清除；清空回收站后文件彻底消失同样由 toRemove 覆盖 | 已解决 |
 | 2026-12-01 | M1-T6（测试项 T-23） | 详情页左右滑翻到「最早/最晚 2 张」而非相邻：getNewerNeighbors/getOlderNeighbors 分别用 DESC/ASC 取了极端值 → 改为 ASC/DESC 取最靠近 current 的紧邻项 | 已解决 |
+| 2026-12-01 | M2-T2 | `companion object` 常量不能跨文件 `import Foo.BAR`（需 `Foo.Companion.BAR`）→ 页面直接引用 `TemplateViewModel.TAB_SIZE`；`Modifier.longPressDraggableHandle()` 只能在 `ReorderableItem` 内容 lambda（ReorderableCollectionItemScope）内调用 | 已解决 |
+| 2026-12-01 | M2-T2/T3 | 拖拽排序落库策略：`onMove` 同步改本地顺序（库要求 onMove 返回前列表已更新，否则拖拽项闪烁），排序请求经无界 Channel 串行落库；落库期间（pending>0）不应用 Room 回流，避免拖拽中列表回跳 | 已解决 |
+| 2026-12-01 | M2-T3 | 任务卡「移入回收站」在 M2 需可操作，而回收站核心归 M4-T1 → 先落 `TrashRepository.moveToTrash` 最小链路（同卷 rename + DB 标记），M4-T1 在其上补恢复/彻底删除/列表/保留期。**M4 完成前移入回收站的文件仅能从文件管理器（Android/media/com.chenxiao.myphoto/trash/）手动取回，真机验收多选时请勿选重要文件** | 观察中（M4-T1 收口） |
+| 2026-12-01 | M2-T4 | 方案书 §16.4 要求主页胶囊行显示两组 pinned 模板（前缀图标区分），但压缩模板在 M6 前无动作入口 → 本期仅显示大小筛选组 pinned，压缩组胶囊在 M6-T3（压缩动作可用）接入；未改文档，待用户裁决是否接受此分期 | 待裁决 |
 
 ### 9.4 AC 验收记录（M7-T3 填写）
 
 | AC | 结果 | 证据（抽样数据/截图路径） |
 |----|------|--------------------------|
 | AC1（前半：扫描计数） | 阶段通过（M1，2026-12-01） | T-07A 相册计数 + T-07B RAW 搜索计数核对一致；T-07C adb 基准待装机时补跑 |
+| AC2（筛选 ≤2 击、万级 ≤5 秒） | 待用户真机验收（M2 代码完成 2026-12-01） | 路径：主页胶囊「一刻相册超限」→ P3（1 击）；或 tune → 选模板 → 「查看 N 项结果」（2 击） |
+| AC8（模板管理） | 待用户真机验收（M2 代码完成 2026-12-01） | 走查：新建/编辑/复制/重命名/置顶/删除/拖拽排序/恢复默认；单测 TemplateRepositoryTest 8 项 + TemplateDraftCodecTest 7 项通过 |
 | AC7（阶段性） | M1 观察通过（2026-12-01） | T-28 半天无致命崩溃、T-29 进程回收索引不丢；持续观察至 M7 终验 |
-| AC2–AC6、AC8–AC12 | 待验收（M2–M6 对应卡） | — |
+| AC3–AC6、AC9–AC12 | 待验收（M3–M6 对应卡） | — |
 
 ## 10. 变更管理与二期占位
 

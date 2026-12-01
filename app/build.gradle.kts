@@ -16,7 +16,7 @@ android {
         minSdk = 33
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0-M1"
+        versionName = "0.2.0-M2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -114,6 +114,7 @@ dependencies {
     // Serialization（模板 rulesJson）
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.reorderable)
 
     // 单元测试（Robolectric）
     testImplementation(libs.junit)

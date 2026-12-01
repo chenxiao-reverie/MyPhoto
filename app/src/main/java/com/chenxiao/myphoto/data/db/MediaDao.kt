@@ -38,6 +38,10 @@ interface MediaDao {
     @Query("SELECT * FROM media_items WHERE trashed = 0 ORDER BY dateTaken DESC, id DESC")
     suspend fun getAllActive(): List<MediaItem>
 
+    /** 批量多选取项（M2-T3 BatchActionBar 操作） */
+    @Query("SELECT * FROM media_items WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<Long>): List<MediaItem>
+
     // ---- 扫描（M1-T4）----
     /** 全量指纹，供增量比对（dateModified + sizeBytes） */
     @Query("SELECT id, path, dateModified, sizeBytes, trashed FROM media_items")
