@@ -31,6 +31,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +52,7 @@ import com.chenxiao.myphoto.data.db.MediaItem
 import com.chenxiao.myphoto.ui.components.EmptyState
 import com.chenxiao.myphoto.ui.components.PermissionGate
 import com.chenxiao.myphoto.ui.components.ScanProgressBar
+import com.chenxiao.myphoto.ui.filter.FilterSheet
 import com.chenxiao.myphoto.ui.gallery.GalleryViewModel.GalleryRow
 import com.chenxiao.myphoto.ui.gallery.GalleryViewModel.ScanUiState
 import com.chenxiao.myphoto.ui.theme.GridTokens
@@ -67,10 +71,12 @@ import java.util.Locale
 @Composable
 fun GalleryScreen(
     onOpenDetail: (Long) -> Unit,
+    onOpenFilterResult: (spec: com.chenxiao.myphoto.data.filter.FilterSpec, title: String) -> Unit,
     viewModel: GalleryViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
     val ink = myPhoto()
     val hasPermission by viewModel.hasPermission.collectAsState()
+    var showFilterSheet by remember { mutableStateOf(false) }
 
     // ON_RESUME 权限自检：从系统授权页返回后自动检测并进入扫描（M1-T3 DoD）
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -93,7 +99,11 @@ fun GalleryScreen(
             .background(ink.bg)
     ) {
         // ---- 顶栏 ----
-        GalleryTopBar()
+        val filterActive by viewModel.filterActive.collectAsState()
+        GalleryTopBar(
+            filterActive = filterActive,
+            onOpenFilter = { showFilterSheet = true }
+        )
         // ---- 状态条区（扫描中显示，完成后消失）----
         if (scanState is ScanUiState.Running) {
             val running = scanState as ScanUiState.Running
@@ -137,12 +147,31 @@ fun GalleryScreen(
             }
         }
     }
+    // ---- P2 筛选面板（M2-T1）：关闭后条件保留，tune 保持激活 ----
+    if (showFilterSheet) {
+        val spec by viewModel.filterSpec.collectAsState()
+        val templates by viewModel.pinnedTemplates.collectAsState()
+        val filterCount by viewModel.filterCount.collectAsState()
+        FilterSheet(
+            spec = spec,
+            templates = templates,
+            count = filterCount,
+            onSpecChange = viewModel::updateFilterSpec,
+            onReset = viewModel::resetFilter,
+            onApply = {
+                showFilterSheet = false
+                val title = templates.firstOrNull { it.id == spec.templateId }?.name ?: "筛选结果"
+                onOpenFilterResult(spec, title)
+            },
+            onDismiss = { showFilterSheet = false }
+        )
+    }
 }
 
-// ---- 顶栏：左 t.pageTitle「相册」；右 tune（M2 实装）/ settings（M7 实装）----
+// ---- 顶栏：左 t.pageTitle「相册」；右 tune（激活时 accent + 顶部 4dp 圆点）/ settings（M7）----
 
 @Composable
-private fun GalleryTopBar() {
+private fun GalleryTopBar(filterActive: Boolean, onOpenFilter: () -> Unit) {
     val ink = myPhoto()
     Row(
         modifier = Modifier
@@ -157,8 +186,24 @@ private fun GalleryTopBar() {
     ) {
         Text("相册", style = TypeTokens.pageTitle.copy(color = ink.textPrimary))
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = { /* M2-T4 筛选面板 */ }) {
-            Icon(Icons.Outlined.Tune, contentDescription = "筛选", tint = ink.textSecondary)
+        // tune：激活（存在筛选条件）时 accent + 顶部 4dp 圆点（UI 规格 P1 §2）
+        Box {
+            IconButton(onClick = onOpenFilter) {
+                Icon(
+                    Icons.Outlined.Tune,
+                    contentDescription = "筛选",
+                    tint = if (filterActive) ink.accent else ink.textSecondary
+                )
+            }
+            if (filterActive) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 6.dp, end = 6.dp)
+                        .size(4.dp)
+                        .background(ink.accent, androidx.compose.foundation.shape.CircleShape)
+                )
+            }
         }
         IconButton(onClick = { /* M7-T2 设置页 */ }) {
             Icon(Icons.Outlined.Settings, contentDescription = "设置", tint = ink.textSecondary)

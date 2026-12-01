@@ -14,6 +14,7 @@ object ShapeTokens {
     val sheetTop = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     val thumb = RoundedCornerShape(8.dp)
     val button = RoundedCornerShape(12.dp)
+    val field = RoundedCornerShape(8.dp)   // 输入框
 }
 
 object SpacingTokens {

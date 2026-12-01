@@ -21,6 +21,7 @@ import androidx.navigation.navArgument
 import com.chenxiao.myphoto.AppViewModel
 import com.chenxiao.myphoto.ui.components.BottomNavBar
 import com.chenxiao.myphoto.ui.detail.DetailScreen
+import com.chenxiao.myphoto.ui.filter.FilterResultScreen
 import com.chenxiao.myphoto.ui.gallery.GalleryScreen
 import com.chenxiao.myphoto.ui.stats.StatsScreen
 import com.chenxiao.myphoto.ui.trash.TrashScreen
@@ -71,11 +72,26 @@ fun MyPhotoAppRoot() {
         ) {
             composable(Routes.GALLERY) {
                 GalleryScreen(
-                    onOpenDetail = { itemId -> navController.navigate(Routes.detail(itemId)) }
+                    onOpenDetail = { itemId -> navController.navigate(Routes.detail(itemId)) },
+                    onOpenFilterResult = { spec, title ->
+                        navController.navigate(Routes.filterResult(spec, title))
+                    }
                 )
             }
             composable(Routes.STATS) { StatsScreen() }
             composable(Routes.TRASH) { TrashScreen() }
+            composable(
+                route = Routes.FILTER_RESULT,
+                arguments = listOf(
+                    navArgument(Routes.FILTER_ARG_SPEC) { type = NavType.StringType },
+                    navArgument(Routes.FILTER_ARG_TITLE) { type = NavType.StringType }
+                )
+            ) {
+                FilterResultScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenDetail = { itemId -> navController.navigate(Routes.detail(itemId)) }
+                )
+            }
             composable(
                 route = Routes.DETAIL,
                 arguments = listOf(

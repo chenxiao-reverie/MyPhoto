@@ -11,24 +11,34 @@ import androidx.paging.map
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.chenxiao.myphoto.data.db.MediaItem
+import com.chenxiao.myphoto.data.db.SizeTemplate
+import com.chenxiao.myphoto.data.filter.FilterQueryBuilder
+import com.chenxiao.myphoto.data.filter.FilterSpec
+import com.chenxiao.myphoto.data.repository.FilterRepository
 import com.chenxiao.myphoto.data.repository.MediaRepository
 import com.chenxiao.myphoto.data.scanner.ScanScheduler
 import com.chenxiao.myphoto.worker.ScanWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 /**
- * 相册主页 VM（P1）：权限态 / 扫描进度 / 日期分组网格 / 底栏回收站圆点。
+ * 相册主页 VM（P1）：权限态 / 扫描进度 / 日期分组网格 / 底栏回收站圆点 / 筛选条件（M2-T1）。
  */
 @HiltViewModel
 class GalleryViewModel @Inject constructor(
     private val mediaRepository: MediaRepository,
+    private val filterRepository: FilterRepository,
     private val scanScheduler: ScanScheduler,
     workManager: WorkManager
 ) : ViewModel() {
@@ -99,6 +109,35 @@ class GalleryViewModel @Inject constructor(
                 }
             }
             .cachedIn(viewModelScope)
+
+    // ---- 筛选（M2-T1）：条件在 P2 关闭后保留，tune 保持激活 ----
+    val filterSpec = MutableStateFlow(FilterSpec())
+
+    /** P2 模板区 chips（pinned 模板按 sortIndex） */
+    val pinnedTemplates: StateFlow<List<SizeTemplate>> = filterRepository.observePinnedTemplates()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** 结果实时计数（防抖 300ms，UI 规格 P2 §4） */
+    @OptIn(FlowPreview::class)
+    val filterCount: StateFlow<Int> = filterSpec
+        .debounce(300)
+        .mapLatest { spec ->
+            filterRepository.observeCount(spec, filterRepository.rulesFor(spec)).first()
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** tune 激活点（P2 关闭后条件保留仍激活） */
+    val filterActive: StateFlow<Boolean> = filterSpec
+        .map { FilterQueryBuilder.isActive(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun updateFilterSpec(spec: FilterSpec) {
+        filterSpec.value = spec
+    }
+
+    fun resetFilter() {
+        filterSpec.value = FilterSpec()
+    }
 
     init {
         // 冷启动已授权 → 自动增量扫描（M1-T4：扫描期间 UI 可用）

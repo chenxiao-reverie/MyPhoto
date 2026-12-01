@@ -5,7 +5,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Update
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -73,6 +75,16 @@ interface MediaDao {
             "ORDER BY dateTaken ASC, id ASC LIMIT :limit"
     )
     suspend fun getNewerNeighbors(dt: Long, id: Long, limit: Int): List<MediaItem>
+
+    // ---- 筛选引擎（M2-T1，RawQuery 动态 WHERE；observedEntities 让结果随扫描增量自动失效重查）----
+    @RawQuery(observedEntities = [MediaItem::class])
+    fun pagingFiltered(query: SupportSQLiteQuery): PagingSource<Int, MediaItem>
+
+    @RawQuery(observedEntities = [MediaItem::class])
+    fun observeCountFiltered(query: SupportSQLiteQuery): Flow<Int>
+
+    @RawQuery(observedEntities = [MediaItem::class])
+    fun observeTotalBytesFiltered(query: SupportSQLiteQuery): Flow<Long?>
 
     @Query(
         "SELECT * FROM media_items WHERE trashed = 0 AND id != :id AND " +
