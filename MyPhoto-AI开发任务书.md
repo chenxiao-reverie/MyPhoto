@@ -184,7 +184,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | （其余卡片开工时按 §5 顺序补行） |       |            |        |                                                                                                                                                                                |
 
 **M1 真机验收：2026-12-01 完成，T-01~T-29 全项通过（测试清单 v1.1，含 T-07 三路替代核对）。**
-**M2 真机验收：代码与单测已完成，AC2/AC8 及多选/胶囊行走查由用户自行验收（本会话真机未连接）。**
+**M2 真机验收：2026-12-01 完成（测试清单 v1.0 走查 + adb 驱动抽查）。遗留 1 项崩溃类问题已定位待合入修复，见 §9.3 RawQuery 悬空参数。**
 
 ### 9.2 版本锁定记录（M1-T1 填写）
 
@@ -231,6 +231,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-01 | M2-T2（真机回归） | P4b 顶栏「取消/保存」被状态栏遮挡不可点：根导航对二级页面把顶部 inset 置 0 → 除详情页（沉浸式自处理）外所有页面统一应用 Scaffold 顶部 padding（P3/P4/P4b 同步修复） | 已解决（待用户复测） |
 | 2026-12-01 | M2-T1（真机回归） | P2 输入 MB 时输入法遮住输入框：首修加 `imePadding()` 无效——M3 1.3.1 `ModalBottomSheet` 在外层 Box 统一消费 ime inset（Sheet 内补 0），且 Sheet 默认「半展开」态只露内容下半段，键盘顶起后「大小」栏被推出可视区 → `rememberModalBottomSheetState(skipPartiallyExpanded = true)` 整张展开。**真机 adb 复现+截图验证通过**：键盘占下 35%，「0 MB」输入框完整可见 | 已解决（真机验证） |
 | 2026-12-01 | M2-T2（真机回归） | 用户反馈「恢复默认」弹窗黑框看不到内容：adb 驱动真机分别在浅色/深色模式截图，对话框均为正常容器（浅：白底黑字红按钮；深：#1E1E24 底白字粉红按钮），未复现。顺带发现所有 `DropdownMenu` 用 Material 默认淡紫/灰紫容器 → 统一改 `surface` 令牌。待用户复测；若复现请截图 | 观察中 |
+| 2026-12-01 | M2-T1（logcat 巡检发现） | 真机 18:15 一次 FATAL：自定义大小「介于 + 类别（照片/视频）+ 上限≤下限」时 `catClause` 参数已入队而 `sizeClause=null` 整组跳过 → SQL 无占位符却带参数 → `Cannot bind argument at index 1...0 parameters` 绑定越界。既有测试『自定义大小类别分段』仅覆盖 sizeCat=ALL 故未暴露。修复=子句与参数**成对收集、确认使用后再入队**（语义不变：无效整组跳过，与既有测试一致）+ 补 2 项回归单测（占位符≡参数数恒等、事故组合可执行）；**修复补丁已验证（56/56 绿）并存档于 `.workbuddy/fix-rawquery-dangling-args.patch`，未合入工作区——合入与否由老板决定** | 已定位，补丁待决定合入 |
 
 ### 9.4 AC 验收记录（M7-T3 填写）
 
