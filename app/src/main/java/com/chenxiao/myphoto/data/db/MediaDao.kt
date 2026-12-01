@@ -65,17 +65,19 @@ interface MediaDao {
     fun observeDayCounts(): Flow<List<DayCount>>
 
     // ---- 详情页相邻（P5 左右滑预加载相邻 2 张，按网格顺序 dateTaken DESC）----
+    // 注意排序：取「紧邻」而非极端值——newer 用 ASC 取最靠近 current 的更新项，
+    // older 用 DESC 取最靠近 current 的更早项；View 层再做 asReversed 拼接成 新→旧 窗口。
     @Query(
         "SELECT * FROM media_items WHERE trashed = 0 AND id != :id AND " +
             "(dateTaken > :dt OR (dateTaken = :dt AND id > :id)) " +
-            "ORDER BY dateTaken DESC, id DESC LIMIT :limit"
+            "ORDER BY dateTaken ASC, id ASC LIMIT :limit"
     )
     suspend fun getNewerNeighbors(dt: Long, id: Long, limit: Int): List<MediaItem>
 
     @Query(
         "SELECT * FROM media_items WHERE trashed = 0 AND id != :id AND " +
             "(dateTaken < :dt OR (dateTaken = :dt AND id < :id)) " +
-            "ORDER BY dateTaken ASC, id ASC LIMIT :limit"
+            "ORDER BY dateTaken DESC, id DESC LIMIT :limit"
     )
     suspend fun getOlderNeighbors(dt: Long, id: Long, limit: Int): List<MediaItem>
 }

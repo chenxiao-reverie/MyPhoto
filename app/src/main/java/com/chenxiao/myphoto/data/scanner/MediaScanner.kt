@@ -44,10 +44,10 @@ class MediaScanner @Inject constructor(
         val totalInDb: Int
     )
 
-    /** 增量扫描。onProgress 携带已处理文件计数（UI 进度）。 */
+    /** 增量扫描。onProgress 携带 (已处理计数, 本次需处理总数)，UI 显示「x / y」。 */
     suspend fun scan(
         rootDirPaths: List<String> = FileClassifier.defaultScanDirs,
-        onProgress: suspend (Int) -> Unit = {}
+        onProgress: suspend (processed: Int, total: Int) -> Unit = { _, _ -> }
     ): ScanResult {
         // ---- 阶段 1：遍历文件系统（快，不解析） ----
         val scanned = mutableListOf<RawFile>()
@@ -68,6 +68,10 @@ class MediaScanner @Inject constructor(
                         }
 
                         override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                            // 跳过隐藏文件：小米相册软删除会把原图原地改名为 .IMG_xxx/.VID_xxx（回收站期），
+                            // 不入库即可让原路径行被 toRemove 清掉，恢复后（去点）再重新入库。
+                            val name = file.name
+                            if (name.startsWith(".")) return FileVisitResult.CONTINUE
                             val ext = file.extension.lowercase()
                             val category = FileClassifier.categoryOf(ext)
                             if (category != null && attrs.isRegularFile && attrs.size() > 0) {
@@ -145,7 +149,7 @@ class MediaScanner @Inject constructor(
                 updatedCount += updateRows.size
                 updateRows.clear()
             }
-            onProgress(processed)
+            onProgress(processed, total)
         }
 
         for (raw in toInsert) {

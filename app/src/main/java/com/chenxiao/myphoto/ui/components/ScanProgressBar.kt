@@ -18,12 +18,18 @@ import java.util.Locale
 
 /**
  * TaskProgressBar · 扫描态（UI 规格 §5）：顶栏下 2dp 进度槽 + t.meta 计数文案。
- * M1 首扫总数未知（walkFileTree 边扫边计数）→ 不定进度 + 已扫描计数；
+ * M1 首扫 total 来自 walkFileTree 阶段后已知的待处理数 → 显示「正在建立索引 x / y 项」；
+ * total 未知时（例如 ENQUEUED 尚未上报）退化为「x 项」。
  * 点击进 P9 任务中心（M6 实装）。
  */
 @Composable
-fun ScanProgressBar(scannedCount: Int) {
+fun ScanProgressBar(scannedCount: Int, totalCount: Int) {
     val ink = myPhoto()
+    val text = if (totalCount > 0) {
+        "正在建立索引 ${fmt(scannedCount)} / ${fmt(totalCount)} 项"
+    } else {
+        "正在建立索引 ${fmt(scannedCount)} 项"
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         LinearProgressIndicator(
             modifier = Modifier
@@ -39,9 +45,11 @@ fun ScanProgressBar(scannedCount: Int) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "正在建立索引 ${String.format(Locale.getDefault(), "%,d", scannedCount)} 项",
+                text = text,
                 style = TypeTokens.meta.copy(color = ink.textSecondary)
             )
         }
     }
 }
+
+private fun fmt(value: Int): String = String.format(Locale.getDefault(), "%,d", value)

@@ -96,7 +96,8 @@ fun GalleryScreen(
         GalleryTopBar()
         // ---- 状态条区（扫描中显示，完成后消失）----
         if (scanState is ScanUiState.Running) {
-            ScanProgressBar(scannedCount = (scanState as ScanUiState.Running).scanned)
+            val running = scanState as ScanUiState.Running
+            ScanProgressBar(scannedCount = running.scanned, totalCount = running.total)
         }
 
         // ---- 网格 / 空态 + 下拉增量刷新 ----

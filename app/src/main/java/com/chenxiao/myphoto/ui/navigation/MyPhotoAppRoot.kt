@@ -12,10 +12,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.chenxiao.myphoto.AppViewModel
 import com.chenxiao.myphoto.ui.components.BottomNavBar
 import com.chenxiao.myphoto.ui.detail.DetailScreen
@@ -63,6 +65,7 @@ fun MyPhotoAppRoot() {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
+                    top = if (showBottomBar) innerPadding.calculateTopPadding() else 0.dp,
                     bottom = if (showBottomBar) innerPadding.calculateBottomPadding() else 0.dp
                 )
         ) {
@@ -73,7 +76,12 @@ fun MyPhotoAppRoot() {
             }
             composable(Routes.STATS) { StatsScreen() }
             composable(Routes.TRASH) { TrashScreen() }
-            composable(Routes.DETAIL) { entry ->
+            composable(
+                route = Routes.DETAIL,
+                arguments = listOf(
+                    navArgument(Routes.DETAIL_ARG_ITEM_ID) { type = NavType.LongType }
+                )
+            ) { entry ->
                 val itemId = entry.arguments?.getLong(Routes.DETAIL_ARG_ITEM_ID) ?: 0L
                 DetailScreen(
                     itemId = itemId,

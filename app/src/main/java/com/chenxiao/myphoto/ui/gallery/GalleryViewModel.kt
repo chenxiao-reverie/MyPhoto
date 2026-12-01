@@ -42,7 +42,7 @@ class GalleryViewModel @Inject constructor(
     /** 扫描 UI 状态（P1 状态条区） */
     sealed interface ScanUiState {
         data object Idle : ScanUiState
-        data class Running(val scanned: Int) : ScanUiState
+        data class Running(val scanned: Int, val total: Int) : ScanUiState
     }
 
     // ---- 权限（M1-T3）----
@@ -58,9 +58,13 @@ class GalleryViewModel @Inject constructor(
                 info == null -> ScanUiState.Idle
                 info.state == WorkInfo.State.RUNNING -> {
                     val scanned = info.progress.getInt(ScanWorker.KEY_SCANNED, -1)
-                    ScanUiState.Running(scanned.takeIf { it >= 0 } ?: 0)
+                    val total = info.progress.getInt(ScanWorker.KEY_PROCESSING_TOTAL, -1)
+                    ScanUiState.Running(
+                        scanned = scanned.takeIf { it >= 0 } ?: 0,
+                        total = total.takeIf { it >= 0 } ?: 0
+                    )
                 }
-                !info.state.isFinished -> ScanUiState.Running(0)
+                !info.state.isFinished -> ScanUiState.Running(0, 0)
                 else -> ScanUiState.Idle
             }
         }

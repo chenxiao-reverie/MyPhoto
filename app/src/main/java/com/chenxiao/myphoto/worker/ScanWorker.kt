@@ -32,6 +32,7 @@ class ScanWorker @AssistedInject constructor(
     companion object {
         const val KEY_SCANNED = "scanned"
         const val KEY_TOTAL = "totalInDb"
+        const val KEY_PROCESSING_TOTAL = "processingTotal"
         const val KEY_INSERTED = "inserted"
         const val KEY_REMOVED = "removed"
         const val CHANNEL_ID = "scan"
@@ -42,10 +43,11 @@ class ScanWorker @AssistedInject constructor(
         runCatching {
             setForeground(createForegroundInfo())
         } // 前台通知失败不阻塞扫描
-        val result = scanner.scan { scanned ->
+        val result = scanner.scan { scanned, total ->
             setProgress(
                 workDataOf(
                     KEY_SCANNED to scanned,
+                    KEY_PROCESSING_TOTAL to total,
                     STATE_KEY to STATE_RUNNING
                 )
             )

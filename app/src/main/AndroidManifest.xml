@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -13,6 +14,26 @@
         android:label="MyPhoto"
         android:supportsRtl="true"
         android:theme="@style/Theme.MyPhoto">
+
+        <!-- 移除默认 WorkManagerInitializer，改用 Configuration.Provider（MyPhotoApp）按需初始化，
+             以注入 HiltWorkerFactory；否则 @HiltWorker ScanWorker 无法被默认工厂实例化，扫描无反应。 -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
+        <!-- WorkManager 前台扫描服务：targetSdk 35 下必须声明 foregroundServiceType，
+             否则 startForeground 抛 MissingForegroundServiceTypeException（WorkManager 2.9.1 未捕获，直接闪退）。 -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
 
         <activity
             android:name=".MainActivity"
