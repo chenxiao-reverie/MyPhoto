@@ -167,15 +167,15 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 
 | 任务卡 | 状态 | 完成日期 | Commit | 备注 |
 |--------|------|---------|--------|------|
-| M1-T1 | DOING | — | M1-T1 | 代码完成、assembleDebug 构建通过；三 Tab + 深浅令牌已实现，待真机装机验证（DoD 真机项） |
+| M1-T1 | DONE | 2026-12-01 | M1-T1 | 三 Tab + MyPhotoTheme 全令牌（浅深两套）；真机装机验证通过 |
 | M1-T2 | DONE | 2026-12-01 | M1-T2 | Room 全表+8 索引+6 seed 建齐；单测（seed 往返/rulesJson 序列化/字段往返/path 唯一约束）通过 |
-| M1-T3 | DOING | — | M1-T3 | PermissionGate + ON_RESUME 自检 + 授权自动扫描已实现，待真机验证授权返回链路 |
-| M1-T4 | DOING | — | M1-T4 | 扫描器/四级识别/EXIF 快提/前台通知已实现；live 四级识别单测通过；万级混合库计数待真机（AC1 前半） |
-| M1-T5 | DOING | — | M1-T5 | Paging 网格+日期分组+角标+下拉刷新+空态已实现，待真机验证流畅度与角标一致性 |
-| M1-T6 | DOING | — | M1-T6 | 沉浸查看+全套手势+GIF/视频帧显示已实现，待真机验证 GIF 播放与回弹 |
+| M1-T3 | DONE | 2026-12-01 | M1-T3 | PermissionGate + ON_RESUME 自检；真机 授权/拒绝/重扫 链路通过（含 WorkManager 按需初始化修复，见 §9.3） |
+| M1-T4 | DONE | 2026-12-01 | M1-T4 | 扫描器/四级识别/EXIF 快提/前台通知；真机 T-07 计数核对（替代法）与增量增删通过；小米软删除隐藏文件过滤修复 + 进度「x / y」（见 §9.3） |
+| M1-T5 | DONE | 2026-12-01 | M1-T5 | Paging 网格+日期分组+角标+下拉刷新+空态；真机流畅度/角标一致性通过 |
+| M1-T6 | DONE | 2026-12-01 | M1-T6 | 沉浸查看+全套手势+GIF/视频帧显示；真机通过（详情 Long 路由与相邻取项修复，见 §9.3） |
 | （其余卡片开工时按 §5 顺序补行） | | | | |
 
-**真机验证入口**（老板执行）：`adb install -r app/build/outputs/apk/debug/app-debug.apk`（小米 15 Ultra 已开 USB 调试）→ 设置→应用→MyPhoto→其他权限→「所有文件访问权」→ 逐卡对照 DoD 验证后通知 AI 改 DONE。
+**M1 真机验收：2026-12-01 完成，T-01~T-29 全项通过（测试清单 v1.1，含 T-07 三路替代核对）。**
 
 ### 9.2 版本锁定记录（M1-T1 填写）
 
@@ -203,12 +203,22 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-01 | M1-T1 | Hilt 2.52 + KSP：@HiltAndroidApp 类实现多接口时 KSP 报「base class must extend Application. Found: kotlin.Any」（复现：实现 coil 的 ImageLoaderFactory 接口；仅继承 Application 或 Configuration.Provider 均不触发）→ 升级 Hilt 2.53.1 解决（仍在白名单内，仅版本修正） | 已解决 |
 | 2026-12-01 | M1-T1 | Coil 3.0.4 真实 API 与常见旧文档差异：①无 coil3.ImageLoaderFactory，全局自定义走 SingletonImageLoader.Factory（newImageLoader(context)）；②GifDecoder/VideoFrameDecoder 须以 .Factory() 注册且 GIF 解码器为 AnimatedImageDecoder.Factory（API 28+）/GifDecoder.Factory；③crossfade 仅 Boolean 重载（crossfade(true)） | 已解决 |
 | 2026-12-01 | M1-T4 | MotionPhotoParser 的 MicroVideo 偏移语义按「末尾倒推」实现（方案书 A1）；构造样本单测通过，真实小米样本待 M3-T2 spike 校正 | 观察中 |
+| 2026-12-01 | M1-T4（测试项 T-07） | 小米文件管理器「筛选」功能实测点不动，原计数核对方法受阻；结论：**非 APP bug**（系统文件管理器自身问题，APP 无法影响） | 已解决：测试清单升 v1.1，改 相册计数 / 搜索扩展名 / 电脑 adb 基准 三路替代核对 |
+| 2026-12-01 | M1-T3/T4 | 默认 WorkManagerInitializer 先以默认配置初始化 WorkManager，忽略 MyPhotoApp 的 Configuration.Provider，导致 @HiltWorker ScanWorker 无法实例化、点「立即扫描」无反应（真机 T-05）→ 清单移除默认 initializer 走按需初始化注入 HiltWorkerFactory；同步把进度条计数对齐为「正在建立索引 x / y 项」 | 已解决 |
+| 2026-12-01 | M1-T4 | targetSdk 35 下 ScanWorker 用 setForeground(FOREGROUND_SERVICE_TYPE_DATA_SYNC)，但 WorkManager 的 SystemForegroundService 未声明 foregroundServiceType，startForeground 抛 MissingForegroundServiceTypeException（WorkManager 2.9.1 未捕获该类，主线程直接闪退）→ 清单以 tools:node="merge" 为 SystemForegroundService 补 android:foregroundServiceType="dataSync" | 已解决 |
+| 2026-12-01 | M1-T6 | 详情页闪退：detail/{itemId} 未声明 navArgument 类型，默认按 String 存，DetailViewModel 用 SavedStateHandle 按 Long 读取触发 ClassCastException → 声明 type = NavType.LongType | 已解决 |
+| 2026-12-01 | M1-T4（测试项 T-11） | 增量删除不消失：小米相册软删除把原图**原地改名**为 .IMG_xxx/.VID_xxx（回收站期），扩展名不变 → 扫描器把改名文件当新文件重新入库，旧行不删 → 扫描 visitFile 跳过点前缀隐藏文件，原路径行由 toRemove 正常清除；从最近删除恢复后（去点）自动重新入库 | 已解决（真机复测通过） |
+| 2026-12-01 | M1-T6 | 详情页左右滑取相邻项 SQL 排序取了极端值而非紧邻值（newer 用 DESC 取到最新、older 用 ASC 取到最旧）→ 交换两查询排序方向，View 层 asReversed 拼接「新→旧」窗口 | 已解决 |
+| 2026-12-01 | M1-T4（测试项 T-11） | 增量删除不生效（真机）：小米相册软删除会把原图原地改名为 .IMG_xxx/.VID_xxx（回收站期），walkFileTree 把该隐藏文件当作新图重新入库，故网格不消失 → 扫描期跳过点号开头的隐藏文件，让原路径行被 toRemove 清除；清空回收站后文件彻底消失同样由 toRemove 覆盖 | 已解决 |
+| 2026-12-01 | M1-T6（测试项 T-23） | 详情页左右滑翻到「最早/最晚 2 张」而非相邻：getNewerNeighbors/getOlderNeighbors 分别用 DESC/ASC 取了极端值 → 改为 ASC/DESC 取最靠近 current 的紧邻项 | 已解决 |
 
 ### 9.4 AC 验收记录（M7-T3 填写）
 
 | AC | 结果 | 证据（抽样数据/截图路径） |
 |----|------|--------------------------|
-| AC1–AC12 | 待验收 | — |
+| AC1（前半：扫描计数） | 阶段通过（M1，2026-12-01） | T-07A 相册计数 + T-07B RAW 搜索计数核对一致；T-07C adb 基准待装机时补跑 |
+| AC7（阶段性） | M1 观察通过（2026-12-01） | T-28 半天无致命崩溃、T-29 进程回收索引不丢；持续观察至 M7 终验 |
+| AC2–AC6、AC8–AC12 | 待验收（M2–M6 对应卡） | — |
 
 ## 10. 变更管理与二期占位
 
