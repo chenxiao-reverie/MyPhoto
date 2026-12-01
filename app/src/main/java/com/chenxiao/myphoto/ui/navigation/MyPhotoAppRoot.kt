@@ -1,0 +1,85 @@
+package com.chenxiao.myphoto.ui.navigation
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.chenxiao.myphoto.AppViewModel
+import com.chenxiao.myphoto.ui.components.BottomNavBar
+import com.chenxiao.myphoto.ui.detail.DetailScreen
+import com.chenxiao.myphoto.ui.gallery.GalleryScreen
+import com.chenxiao.myphoto.ui.stats.StatsScreen
+import com.chenxiao.myphoto.ui.trash.TrashScreen
+import com.chenxiao.myphoto.ui.theme.myPhoto
+
+/**
+ * 根导航（UI 规格 §3）：底部 3 Tab 顶层 destination；
+ * 详情页等二级页面从相册 Tab 入栈、无底栏（沉浸式）。
+ */
+@Composable
+fun MyPhotoAppRoot() {
+    val navController: NavHostController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+
+    // Activity 级 VM（底栏回收站圆点）
+    val appViewModel: AppViewModel = hiltViewModel(LocalContext.current as ComponentActivity)
+    val trashCount by appViewModel.trashCount.collectAsState()
+
+    val showBottomBar = currentRoute in Routes.topLevel
+
+    Scaffold(
+        containerColor = myPhoto().bg,
+        bottomBar = {
+            if (showBottomBar) {
+                BottomNavBar(
+                    currentRoute = currentRoute ?: Routes.GALLERY,
+                    trashCount = trashCount
+                ) { route ->
+                    navController.navigate(route) {
+                        popUpTo(Routes.GALLERY) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = Routes.GALLERY,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    bottom = if (showBottomBar) innerPadding.calculateBottomPadding() else 0.dp
+                )
+        ) {
+            composable(Routes.GALLERY) {
+                GalleryScreen(
+                    onOpenDetail = { itemId -> navController.navigate(Routes.detail(itemId)) }
+                )
+            }
+            composable(Routes.STATS) { StatsScreen() }
+            composable(Routes.TRASH) { TrashScreen() }
+            composable(Routes.DETAIL) { entry ->
+                val itemId = entry.arguments?.getLong(Routes.DETAIL_ARG_ITEM_ID) ?: 0L
+                DetailScreen(
+                    itemId = itemId,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
+    }
+}

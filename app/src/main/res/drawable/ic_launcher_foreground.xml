@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 简洁山形照片图形（白），居中于 adaptive icon 安全区 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,62 L50,46 L58,56 L66,48 L76,62 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,68 h40 a3,3 0 0 1 3,3 v4 a3,3 0 0 1 -3,3 h-40 a3,3 0 0 1 -3,-3 v-4 a3,3 0 0 1 3,-3 z" />
+</vector>

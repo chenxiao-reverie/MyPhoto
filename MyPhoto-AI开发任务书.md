@@ -1,0 +1,221 @@
+# MyPhoto · AI 开发任务书
+
+> 版本：v1.0（2026-12-01）· 本文件是**面向 AI 编码代理的总入口文档**
+> 配套：《MyPhoto-需求确凿书与技术方案 v1.2》《MyPhoto-UI设计规格 v1.2》《MyPhoto-UI设计稿.html》
+> 使用前提：本项目已通过需求确凿化收敛（8/8），需求冻结，进入分期执行阶段。
+
+---
+
+## 0. 使用协议（AI 会话开始时必读，按序执行）
+
+1. **会话开始**：读本文件 §1–§5 + §9 进度台账 → 定位第一个非 DONE 的任务卡 → 读该任务卡 + 方案书/UI 规格对应章节 → 开始编码。
+2. **完成一张任务卡**：对照卡片 DoD 自检通过 → 更新 §9 台账（状态/日期/备注）→ git commit（格式见 §4）。
+3. **会话结束**：确保台账反映最新进度；未完成的 DOING 卡写清「下一步从哪行代码继续」。
+4. **文档冲突裁决**：需求与架构 → 以方案书为准；UI 细节 → 以 UI 规格为准；设计稿仅视觉参照。本任务书只管「顺序、验收、进度」，不定义需求。
+5. **绝对禁止**：
+   - 擅自修改需求、架构、决策记录（D1–D19）、依赖白名单；
+   - 引入 §3 白名单之外的任何依赖（发现确有必要 → 在台账 §9.3 记「阻塞：依赖申请」，停下等用户裁决）；
+   - 跳过 DoD 自检直接进入下一卡；跳过里程碑顺序；
+   - 发现文档疑似错误时自行「顺手修复」——在台账记「文档问题」并继续做不依赖该点的任务，等用户裁决。
+6. **上下文自足**：本文件 + 两份 spec 是全部上下文，无需任何历史对话；所有领域术语（category 枚举、焦段分档、live 四级识别、输出方式三态等）定义在方案书 §15/§16。
+
+## 1. 项目速览（1 分钟读完）
+
+| 项 | 值 |
+|----|-----|
+| 是什么 | 个人自用安卓相册管理 APP：全格式筛选查看（JPG/PNG/GIF/HEIC/ARW/DNG/live 图/视频）+ 模板化大小筛选 + 压缩引擎与发布模板 + 统计中心 + EXIF 查看 + 自建回收站 |
+| 唯一用户 | 老板本人（小米 15 Ultra，澎湃 OS 4 / Android 15+，API 35+）；相机 Sony A7C 一代 |
+| 发布形态 | 个人 sideload APK，不上架；权限走 MANAGE_EXTERNAL_STORAGE 手动授权 |
+| 技术栈 | Kotlin + Jetpack Compose（Material 3）+ Room + Media3（含 Transformer）+ Coil 3 + Paging 3 + Hilt + WorkManager + androidx.exifinterface + sh.calvin.reorderable |
+| 硬红线 | 一期无 NDK；图表 Canvas 自绘；不上架；不改需求（改需求先改方案书） |
+| 规模目标 | 5 万文件库流畅；筛选响应 ≤5 秒 |
+| 包名 | `com.chenxiao.myphoto` |
+
+## 2. 权威文档索引
+
+| 文件 | 版本 | 职责 | 何时读 |
+|------|------|------|--------|
+| MyPhoto-AI开发任务书（本文件） | v1.0 | 执行顺序 / 验收 / 进度台账 | **每次会话必读** |
+| MyPhoto-需求确凿书与技术方案.md | v1.2 | 需求唯一依据 + 架构 + 数据模型 + 核心算法（§8 决策 D1–D19、§15 数据模型、§16 技术方案） | 每张任务卡开工前读对应章节 |
+| MyPhoto-UI设计规格.md | v1.2 | P1–P9 页面规格 + 设计令牌 + 组件清单 + 手势表 | 写 UI 代码前读对应页面节 |
+| MyPhoto-UI设计稿.html | — | 8 屏视觉参照 | 对 UI 布局有疑问时 |
+
+## 3. 硬约束速查（违规 = 任务失败）
+
+### 3.1 依赖白名单（新增任何依赖必须先走 §0.5 阻塞流程）
+
+Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer + Transformer）/ WorkManager / androidx.exifinterface / kotlinx-serialization（模板 rulesJson）/ sh.calvin.reorderable / metadata-extractor（RAW 预览兜底校验，可选）/ junit + Robolectric（测试）。
+
+### 3.2 禁止事项
+
+1. 一期禁用 NDK / 任何 C++ 库（LibRaw 属二期）。
+2. 禁引第三方图表库（P6 图表 Canvas 自绘）。
+3. 禁引 Luban 旧库（压缩算法自研移植，方案书 §16.8）。
+4. 禁引 ffmpeg-kit（已退役）——视频转码只用 Media3 Transformer。
+5. 禁止 GIF 压缩、禁止平台直传发布、禁止相机导入模块。
+6. 禁止使用 MediaStore 作为唯一数据源（自建 Room 索引为准，方案书 D6）。
+7. 版本锁定：M1-T1 初始化后锁定的版本号写入台账，后续里程碑禁升级 major。
+
+## 4. 环境与工作流
+
+- **环境**：Android Studio 最新稳定版；JDK 17+；`targetSdk = 35`；`minSdk = 33`（AI 代决：覆盖 granular media permission 世代，留一台备用机余量；无需更早兼容分支）。
+- **构建**：`./gradlew assembleDebug`；**真机安装**：`adb install -r app/build/outputs/apk/debug/app-debug.apk`（小米 15 Ultra 已开 USB 调试）。
+- **权限手动授权**（每次全新安装后）：设置 → 应用 → MyPhoto → 其他权限 → 「所有文件访问权」。代码中 PermissionGate 引导跳转 `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`。
+- **提交规范**：每张任务卡至少 1 个 commit：`M{n}-T{m}: {中文摘要}`；DOING 中可多次 commit。
+- **测试基线**：核心算法单元测试必须写：TIFF 预览解析（§16.2）、live 四级识别（§16.3）、焦段分档（§16.7）、体积迭代管线（§16.8）——用 Robolectric/纯 JVM 测试。
+
+## 5. 任务总览（状态：TODO / DOING / DONE / BLOCKED）
+
+| 里程碑 | 任务卡 | 状态 |
+|--------|--------|------|
+| M1 骨架 | T1 工程初始化 · T2 数据模型 · T3 权限流 · T4 扫描器 · T5 主页网格 · T6 基础查看 | 全部 TODO |
+| M2 筛选+模板 | T1 筛选引擎 · T2 模板管理页 · T3 批量多选 · T4 主页胶囊 | 全部 TODO |
+| M3 格式+EXIF | T1 RAW 预览 spike · T2 live 识别 spike · T3 live 播放 · T4 视频 · T5 EXIF 面板 | 全部 TODO |
+| M4 回收站 | T1 回收站核心 · T2 保留期 Worker | 全部 TODO |
+| M5 统计中心 | T1 统计聚合 · T2 图表自绘 · T3 下钻与焦段筛选 | 全部 TODO |
+| M6 压缩 | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | 全部 TODO |
+| M7 打磨验收 | T1 性能调优 · T2 设置完整 · T3 AC 终验跑表 | 全部 TODO |
+
+## 6. 任务卡格式说明
+
+每张卡包含：**目标**（一句话）/ **要点**（实现步骤提示，细节以方案书引用章节为准）/ **DoD**（可观测验收，逐条自检）/ **关联**（AC 编号 + 方案书章节 + UI 规格页面）。
+
+## 7. 任务卡明细
+
+### M1 骨架
+
+- **M1-T1 工程初始化**
+  - 目标：可运行空壳，三 Tab 底部导航 + MyPhotoTheme（UI 规格 §2 全部令牌，浅深两套）。
+  - 要点：单 Activity + Navigation Compose；Hilt 接入；包名 `com.chenxiao.myphoto`；锁版本入台账。
+  - DoD：APK 装上真机可打开，三 Tab 可切换，深浅色跟随系统切换令牌。
+  - 关联：UI 规格 §2/§3.1；方案书 §13。
+- **M1-T2 数据模型**
+  - 目标：Room 全表一次建齐（media_items 全字段+8 索引 / size_templates+seed / compress_templates+5 seed / DAO）。
+  - DoD：单元测试插入/查询 seed 与字段往返正确；`rulesJson` 序列化往返正确。
+  - 关联：方案书 §15（字段与索引逐项照抄，不增不减）。
+- **M1-T3 权限流**
+  - 目标：PermissionGate 全屏引导 + 授权自检 + 跳转系统页（UI 规格 P1 权限态）。
+  - DoD：拒绝权限只见引导页；手动授权后回到 APP 自动进入扫描。
+  - 关联：UI 规格 §5 PermissionGate；方案书 §16.1。
+- **M1-T4 扫描器**
+  - 目标：ScanWorker 后台 `Files.walkFileTree` 全库扫描 → 入库；live 检测（四级识别，方案书 §16.3）+ EXIF 统计字段快提（§16.7）；进度回调 + TaskProgressBar；增量刷新比对。
+  - DoD：混合库（≥1 万文件）扫描计数与文件管理器一致（AC1 前半）；扫描期间 UI 可用；白名单外文件不入库。
+  - 关联：方案书 §16.1/§16.3/§16.7；UI 规格 P1。
+- **M1-T5 主页网格**
+  - 目标：Paging 3 + LazyVerticalGrid 4 列，日期分组头，角标体系（LIVE/时长/RAW），下拉增量刷新，空态。
+  - DoD：5 万行量级流畅滚动；角标与文件属性一致。
+  - 关联：UI 规格 P1；方案书 §16.1。
+- **M1-T6 基础查看**
+  - 目标：详情页沉浸黑底 + 手势（双击 2x/双指/左右滑 Paging）+ JPEG/PNG/GIF 动图/WEBP/HEIC 正常显示。
+  - DoD：GIF 动态播放；缩放手势超界回弹。
+  - 关联：UI 规格 P5；方案书 §16.2/§16.6。
+
+### M2 核心筛选 + 模板管理
+
+- **M2-T1 筛选引擎**：模板 SQL + 自定义区间 + 格式/日期/焦段维度 + 结果页列表（超限 danger 加粗）/网格切换 + 排序菜单。DoD：AC2（≤2 击、万级 ≤5 秒）。关联：方案书 §16.4；UI 规格 P2/P3。
+- **M2-T2 模板管理页**：双组 Tab（大小筛选|发布压缩）；大小模板完整 CRUD（P4b 编辑器）+ 恢复默认 seed（确认弹窗，seed 落末位）；**拖拽排序（sh.calvin.reorderable，D19：顺序=拖拽结果，pinned 仅控制快捷显示）**。DoD：AC8。关联：方案书 §16.4；UI 规格 P4/P4b。
+- **M2-T3 批量多选**：长按进入多选、BatchActionBar（移入回收站按钮，压缩按钮此里程碑占位禁用）。DoD：多选勾选状态与操作正确。关联：UI 规格 §5。
+- **M2-T4 主页胶囊行**：pinned 模板 chips 按 sortIndex 横向滚动 +「管理模板」入口 + 一键应用。DoD：北极星 ≤2 击路径走通。关联：UI 规格 P1。
+
+### M3 格式补全 + EXIF
+
+- **M3-T1 RAW 预览 spike（首日做）**：自写 TIFF 解析提取 A7C ARW + 小米 DNG 内嵌最大预览；metadata-extractor 兜底。DoD：AC3（真机实拍文件验证）。关联：方案书 §16.2。
+- **M3-T2 live 识别 spike（首日做）**：四级识别单元测试（XMP Container / MicroVideoOffset / SEF / ftail）+ 小米真机样本验证偏移。DoD：识别率抽检 100%。关联：方案书 §16.3（R1 触发点）。
+- **M3-T3 live 播放**：偏移提取 MP4 → cache → ExoPlayer；详情页 LIVE 徽标 + 播放钮。DoD：AC4。
+- **M3-T4 视频**：ExoPlayer 播放 + Retriever 缩略图/时长入索引 + 列表展示。DoD：AC6。
+- **M3-T5 EXIF 面板**：全量读取 + 分组展示 + GPS 折叠（D12）+ 无 EXIF 降级 + 路径长按复制。DoD：AC10。
+
+### M4 回收站
+
+- **M4-T1 回收站核心**：trash 目录 + rename 移入/恢复（占位加 `(恢复)`）/彻底删除 + 二次确认 + 列表页。DoD：AC5 全链路无数据丢失。
+- **M4-T2 保留期 Worker**：每日检查 + 到期前 3 天通知 + 设置保留期。DoD：改短保留期可观察到删除通知。关联：方案书 §16.5（R7 卷判断）。
+
+### M5 统计中心
+
+- **M5-T1 统计聚合**：空间占用（类别/文件夹 GROUP BY + 占比）+ 拍摄分析聚合（焦段/机型）。DoD：聚合结果与 SQL 手工核对一致；5 万级 ≤5 秒。
+- **M5-T2 图表自绘**：焦段柱状图（7 组、未知斜纹、数量/空间双维度）+ 机型环形图（Top5+其他）+ 400ms 生长动画。DoD：AC9 图表部分。
+- **M5-T3 下钻与焦段筛选**：柱/环段点击 → P3 预置筛选；筛选器焦段 chips。DoD：AC9 下钻部分。
+
+### M6 压缩与发布模板
+
+- **M6-T0 Transformer spike（Gate 卡）**：真机单文件转码验证（1080p→码率减半）。**DoD：成功→继续；失败→台账记 BLOCKED（附 Logcat），等用户裁决 D15 备选，禁止自行换库。**
+- **M6-T1 图片管线 ImageCompressor**：inSampleSize→SCALE/CROP 缩放→质量迭代（targetSizeKb，q 下限 40，≤6 轮）+ EXIF 方向回写；单元测试覆盖迭代逻辑。DoD：AC11 压缩质量与体积部分。
+- **M6-T2 输出方式三态**：CompressConfirmDialog（覆盖/另存 + 记住勾选 → DataStore）+ 设置页默认与另存目录；覆盖模式 = 原图进回收站可逆实现（方案书 §16.8）。DoD：AC11 输出方式部分。
+- **M6-T3 发布模板编辑器 P4c**：压缩模板 CRUD + 校验 + 平台徽标。DoD：模板参数可存取并驱动压缩。
+- **M6-T4 视频队列**：VideoTranscoder（Transformer 封装）+ CompressWorker 串行队列 + 前台通知 + 失败记录继续。DoD：AC12。
+- **M6-T5 任务中心 P9**：进行中卡 + 结果列表（原大小→新大小→节省）+ 失败重试。DoD：与队列联动。
+- **M6-T6 RAW 导出 JPG**：嵌入预览 → q90 输出 + 弹窗明示分辨率。DoD：A7C ARW 导出成功且为 ~1616×1080。
+
+### M7 打磨验收
+
+- **M7-T1 性能调优**：网格滚动帧率、筛选耗时、聚合耗时、压缩队列并发=1 落实。
+- **M7-T2 设置页完整**：扫描目录/白名单/重扫、压缩组、保留期、恢复默认、关于。
+- **M7-T3 AC 终验跑表**：逐条执行 §6 AC1–AC12，结果写入台账（§9.4），全过 = 一期验收完成。
+
+## 8. Spike 与风险触发点（提前做，别等到集成期）
+
+| 触发点 | 时机 | 验证内容 | 失败动作 |
+|--------|------|---------|---------|
+| RAW 预览 | M3 首日 | A7C ARW / 小米 DNG 嵌入预览提取 | 台账记 BLOCKED + 失败样本保留 |
+| live 四级识别 | M3 首日 | 小米真机 Motion Photo 偏移 | 降级 ftail 兜底路径验证 |
+| Transformer | M6 首日（Gate 卡 M6-T0） | 硬件转码可用性 | 台账记 BLOCKED，等用户裁决 |
+| EXIF 35mm 覆盖率 | M3 完成后 | 真实库未知组占比（仅观察，无阈值） | 结果记台账，供二期决策 |
+
+## 9. 进度台账（AI 维护，每卡必更新）
+
+### 9.1 任务状态表
+
+| 任务卡 | 状态 | 完成日期 | Commit | 备注 |
+|--------|------|---------|--------|------|
+| M1-T1 | DOING | — | M1-T1 | 代码完成、assembleDebug 构建通过；三 Tab + 深浅令牌已实现，待真机装机验证（DoD 真机项） |
+| M1-T2 | DONE | 2026-12-01 | M1-T2 | Room 全表+8 索引+6 seed 建齐；单测（seed 往返/rulesJson 序列化/字段往返/path 唯一约束）通过 |
+| M1-T3 | DOING | — | M1-T3 | PermissionGate + ON_RESUME 自检 + 授权自动扫描已实现，待真机验证授权返回链路 |
+| M1-T4 | DOING | — | M1-T4 | 扫描器/四级识别/EXIF 快提/前台通知已实现；live 四级识别单测通过；万级混合库计数待真机（AC1 前半） |
+| M1-T5 | DOING | — | M1-T5 | Paging 网格+日期分组+角标+下拉刷新+空态已实现，待真机验证流畅度与角标一致性 |
+| M1-T6 | DOING | — | M1-T6 | 沉浸查看+全套手势+GIF/视频帧显示已实现，待真机验证 GIF 播放与回弹 |
+| （其余卡片开工时按 §5 顺序补行） | | | | |
+
+**真机验证入口**（老板执行）：`adb install -r app/build/outputs/apk/debug/app-debug.apk`（小米 15 Ultra 已开 USB 调试）→ 设置→应用→MyPhoto→其他权限→「所有文件访问权」→ 逐卡对照 DoD 验证后通知 AI 改 DONE。
+
+### 9.2 版本锁定记录（M1-T1 填写）
+
+| 项 | 版本 |
+|----|------|
+| AGP / Gradle | 8.7.3 / 8.9 |
+| Kotlin（含 Compose plugin / serialization plugin） | 2.0.21 |
+| KSP | 2.0.21-1.0.28 |
+| Compose BOM | 2024.12.01（material3 1.3.1） |
+| Hilt | **2.53.1**（初选 2.52 触发 KSP bug，见 §9.3） |
+| androidx.hilt | 1.2.0 |
+| Room | 2.6.1 |
+| Paging | 3.3.5 |
+| Coil | 3.0.4（core / compose / gif / video） |
+| Media3 | 1.5.1 |
+| WorkManager | 2.9.1 |
+| exifinterface | 1.3.7 |
+| kotlinx-serialization | 1.7.3 |
+| Robolectric / junit | 4.14.1 / 4.13.2 |
+
+### 9.3 阻塞与文档问题记录
+
+| 日期 | 卡片 | 问题 | 状态 |
+|------|------|------|------|
+| 2026-12-01 | M1-T1 | Hilt 2.52 + KSP：@HiltAndroidApp 类实现多接口时 KSP 报「base class must extend Application. Found: kotlin.Any」（复现：实现 coil 的 ImageLoaderFactory 接口；仅继承 Application 或 Configuration.Provider 均不触发）→ 升级 Hilt 2.53.1 解决（仍在白名单内，仅版本修正） | 已解决 |
+| 2026-12-01 | M1-T1 | Coil 3.0.4 真实 API 与常见旧文档差异：①无 coil3.ImageLoaderFactory，全局自定义走 SingletonImageLoader.Factory（newImageLoader(context)）；②GifDecoder/VideoFrameDecoder 须以 .Factory() 注册且 GIF 解码器为 AnimatedImageDecoder.Factory（API 28+）/GifDecoder.Factory；③crossfade 仅 Boolean 重载（crossfade(true)） | 已解决 |
+| 2026-12-01 | M1-T4 | MotionPhotoParser 的 MicroVideo 偏移语义按「末尾倒推」实现（方案书 A1）；构造样本单测通过，真实小米样本待 M3-T2 spike 校正 | 观察中 |
+
+### 9.4 AC 验收记录（M7-T3 填写）
+
+| AC | 结果 | 证据（抽样数据/截图路径） |
+|----|------|--------------------------|
+| AC1–AC12 | 待验收 | — |
+
+## 10. 变更管理与二期占位
+
+- 需求变更流程：用户提出 → 先改《需求确凿书与技术方案》→ 再同步本任务书任务卡 → 台账记变更。AI 不得反向操作。
+- 二期（编辑/LUT/LibRaw/系数表/CRF 视频档）不在本任务书范围；一期 AC 全过后由用户另行立项。
+- 方案书 §10 风险表 R1–R12 与本文件 §8 触发点联动，开发时对照执行。
+
+---
+
+*本任务书随里程碑推进由 AI 持续更新（§9）；结构性修改（任务卡增删/DoD 变更）必须由用户确认后进行。*
