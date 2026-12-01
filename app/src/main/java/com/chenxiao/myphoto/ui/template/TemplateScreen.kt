@@ -32,6 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -39,8 +40,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,6 +60,7 @@ import com.chenxiao.myphoto.data.db.Platforms
 import com.chenxiao.myphoto.data.db.SizeTemplate
 import com.chenxiao.myphoto.data.db.rulesSummary
 import com.chenxiao.myphoto.ui.components.ConfirmDialog
+import com.chenxiao.myphoto.ui.components.MyPhotoDialog
 import com.chenxiao.myphoto.ui.theme.ShapeTokens
 import com.chenxiao.myphoto.ui.theme.SpacingTokens
 import com.chenxiao.myphoto.ui.theme.TypeTokens
@@ -218,11 +218,12 @@ fun TemplateScreen(
         )
     }
     deleteTarget?.let { tpl ->
-        ConfirmDialog(
+        MyPhotoDialog(
             title = "删除模板",
             text = "删除「${tpl.name}」后不可撤销；" +
                 if (tpl.isBuiltin) "内置模板可通过右上角「恢复内置模板」重建。" else "",
             confirmLabel = "删除",
+            destructive = true,
             onConfirm = {
                 viewModel.deleteSizeTemplate(tpl.id)
                 deleteTarget = null
@@ -232,34 +233,30 @@ fun TemplateScreen(
     }
     renameTarget?.let { tpl ->
         var name by remember(tpl.id) { mutableStateOf(tpl.name) }
-        AlertDialog(
-            onDismissRequest = { renameTarget = null },
-            containerColor = ink.surface,
-            title = { Text("重命名模板", style = TypeTokens.section) },
-            text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(30) },
-                    singleLine = true,
-                    textStyle = TypeTokens.body.copy(color = ink.textPrimary),
-                    shape = ShapeTokens.field
+        MyPhotoDialog(
+            title = "重命名模板",
+            confirmLabel = "确定",
+            destructive = false,
+            confirmEnabled = name.isNotBlank(),
+            onConfirm = {
+                viewModel.renameSizeTemplate(tpl.id, name)
+                renameTarget = null
+            },
+            onDismiss = { renameTarget = null }
+        ) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(30) },
+                singleLine = true,
+                textStyle = TypeTokens.body.copy(color = ink.textPrimary),
+                shape = ShapeTokens.field,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = ink.accent,
+                    unfocusedBorderColor = ink.outline,
+                    cursorColor = ink.accent
                 )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = name.isNotBlank(),
-                    onClick = {
-                        viewModel.renameSizeTemplate(tpl.id, name)
-                        renameTarget = null
-                    }
-                ) { Text("确定", style = TypeTokens.section, color = ink.accent) }
-            },
-            dismissButton = {
-                TextButton(onClick = { renameTarget = null }) {
-                    Text("取消", style = TypeTokens.body, color = ink.textSecondary)
-                }
-            }
-        )
+            )
+        }
     }
 }
 

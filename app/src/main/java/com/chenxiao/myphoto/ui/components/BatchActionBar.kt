@@ -1,7 +1,9 @@
 package com.chenxiao.myphoto.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,15 +12,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,15 +31,73 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.chenxiao.myphoto.ui.common.Format
 import com.chenxiao.myphoto.ui.theme.ShapeTokens
 import com.chenxiao.myphoto.ui.theme.TypeTokens
 import com.chenxiao.myphoto.ui.theme.myPhoto
 
 /**
- * ConfirmDialog（UI 规格 §5）：M3 AlertDialog，标题 + 说明 + 取消 / 危险主按钮（danger 文字）。
- * 用于 删除 / 清空 / 恢复默认 / 全盘重扫。
+ * ConfirmDialog（UI 规格 §5）：标题 + 说明 + 取消 / 确认（危险操作 danger 文字，其余 accent）。
+ * 视觉走项目令牌：白卡（surface）+ 1px outline 细线描边、无阴影无色调，
+ * 按钮为文字钮、底部 1px 分隔线。用于 删除 / 清空 / 恢复默认 / 全盘重扫 / 重命名等。
  */
+@Composable
+fun MyPhotoDialog(
+    title: String,
+    text: String? = null,
+    confirmLabel: String,
+    destructive: Boolean = true,
+    confirmEnabled: Boolean = true,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    content: (@Composable () -> Unit)? = null
+) {
+    val ink = myPhoto()
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = ink.surface,
+            shape = ShapeTokens.card,
+            border = BorderStroke(1.dp, ink.outline)
+        ) {
+            Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
+                Text(title, style = TypeTokens.section.copy(color = ink.textPrimary))
+                if (text != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(text, style = TypeTokens.body.copy(color = ink.textSecondary))
+                }
+                if (content != null) {
+                    Spacer(Modifier.height(12.dp))
+                    content()
+                }
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider(color = ink.outline, thickness = 1.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("取消", style = TypeTokens.section, color = ink.textSecondary)
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    TextButton(onClick = onConfirm, enabled = confirmEnabled) {
+                        Text(
+                            confirmLabel,
+                            style = TypeTokens.section,
+                            color = when {
+                                !confirmEnabled -> ink.textSecondary.copy(alpha = 0.4f)
+                                destructive -> ink.danger
+                                else -> ink.accent
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 兼容旧调用：危险确认（删除/清空/恢复默认） */
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -43,27 +105,14 @@ fun ConfirmDialog(
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
-) {
-    val ink = myPhoto()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = ink.surface,
-        titleContentColor = ink.textPrimary,
-        textContentColor = ink.textSecondary,
-        title = { Text(title, style = TypeTokens.section) },
-        text = { Text(text, style = TypeTokens.body) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(confirmLabel, style = TypeTokens.section, color = ink.danger)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("取消", style = TypeTokens.body, color = ink.textSecondary)
-            }
-        }
-    )
-}
+) = MyPhotoDialog(
+    title = title,
+    text = text,
+    confirmLabel = confirmLabel,
+    destructive = false,
+    onConfirm = onConfirm,
+    onDismiss = onDismiss
+)
 
 /**
  * BatchActionBar（UI 规格 §5）：深色浮条 #26251F 圆角 16，悬浮底部 16dp；
