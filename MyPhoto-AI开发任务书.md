@@ -74,7 +74,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M1 骨架      | T1 工程初始化 · T2 数据模型 · T3 权限流 · T4 扫描器 · T5 主页网格 · T6 基础查看                                    | 全部 DONE（真机验收 2026-12-01） |
 | M2 筛选+模板   | T1 筛选引擎 · T2 模板管理页 · T3 批量多选 · T4 主页胶囊                                                      | 全部 DONE（真机验收 2026-12-01；遗留 RawQuery 悬空参数补丁待合入，见 §9.3） |
 | M3 格式+EXIF | T1 RAW 预览 spike · T2 live 识别 spike · T3 live 播放 · T4 视频 · T5 EXIF 面板                        | 全部 DONE（adb 真机冒烟 + 用户走查回归轮通过；手动走查余项见测试清单 v1.2） |
-| M4 回收站     | T1 回收站核心 · T2 保留期 Worker                                                                    | T1 DONE（adb 真机全链路通过）· T2 DOING |
+| M4 回收站     | T1 回收站核心 · T2 保留期 Worker                                                                    | 全部 DONE（adb 真机全链路通过，含保留期「改短可观察删除通知」DoD） |
 | M5 统计中心    | T1 统计聚合 · T2 图表自绘 · T3 下钻与焦段筛选                                                              | 全部 TODO |
 | M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | 全部 TODO |
 | M7 元数据净化 | T1 段级裁剪器 · T2 APP1 白名单重建 · T3 净化管线与入口 · T4 批量队列与验证                                   | 全部 TODO |
@@ -202,6 +202,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M3-T4              | DONE  | 2026-12-02 | M3-T4  | 视频：ExoPlayer + `PagerFriendlyPlayerView`（横向拖动交给 Pager）+ 控制器；扫描器把 `METADATA_KEY_VIDEO_ROTATION` 90/270 的宽高对调入索引；P3 行显示「MP4 · 时长 · 分辨率」。**真机通过**（手机无在库视频，临时推入动态照片 MP4 验证后已删除）：自动播放、翻页、竖屏 1008×1344 正确 |
 | M3-T5              | DONE  | 2026-12-02 | M3-T5  | EXIF 面板：`ExifReader` 全量读取（ExifInterface，支持 JPEG/RAW）+ `ExifSheet` 分组展示（机型/镜头/焦距(等效)/光圈/快门/ISO/EV/白平衡/闪光灯/时间 + 文件信息 + 位置默认折叠 D12 + 无 EXIF 降级 + 路径长按复制）。**真机通过**：小米 JPG 与 A7C ARW 参数均正确显示 |
 | M4-T1              | DONE  | 2026-12-02 | M4-T1  | 回收站核心：`TrashRepository` 补 restore（rename 回原路径，占用加「(恢复)」）/ deleteForever（File.delete + 删行）/ emptyTrash，移入时建 `.nomedia`（系统媒体库不索引，R4），移入/恢复后 `MediaScannerConnection.scanFile` 同步系统媒体库；P7 `TrashScreen` + `TrashViewModel`：顶栏溢出「彻底清空」（二次确认）、列表行（56dp 缩略图 + 原文件名 + 「原目录末段 · 删除日期」+ 行尾 恢复/彻底删除 图标钮，彻底删除二次确认）、长按多选 → BatchActionBar「恢复」「彻底删除」、空态。单测 +8（恢复/冲突(恢复)后缀不覆盖/失败不中断/彻底删除不碰活跃行/清空）=121/121。**真机（自制样本 Pictures/MyPhotoM4 4 张，未动任何既有照片）**：单项移入→P7 行→恢复回原位（mtime 保留）✓；3 项移入→长按全选→批量恢复 ✓；单项彻底删除弹窗→删除 ✓；溢出「彻底清空」弹窗→清空 ✓；DCIM/Pictures 文件数 4165→4163 仅少 2 个自制样本 |
+| M4-T2              | DONE  | 2026-12-02 | M4-T2  | 保留期：`AppSettings`（SharedPreferences，7/30/90/永久，默认 30；DataStore 不在白名单，见 §9.3）+ `TrashRetention.runOnce`（到期 `deleteForever` + 「已彻底删除」通知；剩余 1..3 天 → 「即将删除」通知）+ `TrashRetentionWorker`（`TrashScheduler`：unique periodic 24h KEEP + 启动/改保留期后 unique one-time 即时检查；JobScheduler 实测下次 +23h57m）+ `SystemTrashNotifier`（channel "trash"，临期提醒 20h 去重，无权限静默跳过）。P7 补保留期横幅（surface 卡 / 临期 dangerWeak 前置「N 个文件即将删除」+「修改」→ 7/30/90/永久 单选对话框）、行 2 追加「剩余 N 天」（≤3 天 danger 加粗，行 2 允许折两行）、空态文案随保留期、首次有文件时请求 POST_NOTIFICATIONS。单测 +6（永久不处理 / 30 天临期+到期 / 改 7 天 DoD 场景 / 剩 4 天不提醒 / remainingDays 边界 / 设置读写持久）=127/127。**真机**：保留期改 7 天 → 横幅与行即时更新；调试回拨 5 天 → 横幅 dangerWeak「1 个文件即将删除」+ 行「剩余 2 天」红字 + 通知「1 个文件即将从回收站删除」；再回拨 9 天 → 文件与行删除、空态、通知「回收站到期清理：1 个文件已超过回收站保留期，已彻底删除」（DoD ✓）。验证后保留期已复位 30 天、样本与通知清理 |
 
 **M1 真机验收：2026-12-01 完成，T-01~T-29 全项通过（测试清单 v1.1，含 T-07 三路替代核对）。**
 **M2 真机验收：2026-12-01 完成（测试清单 v1.0 走查 + adb 驱动抽查）。遗留 1 项崩溃类问题已定位待合入修复，见 §9.3 RawQuery 悬空参数。**
@@ -273,6 +274,10 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-02 | M4-T1（真机约束） | 用户要求测试不得删除 11/30 及之前的照片 → 真机验证全部用自制样本（`/tmp/raw_preview_check.jpg` 复制 4 份推到 `Pictures/MyPhotoM4/`，无 EXIF、日期为今天），验证后清理；DCIM/Pictures 文件数核对 4165→4163 仅少 2 个自制样本 | 已解决 |
 | 2026-12-02 | M4-T1（MediaStore 巡检） | M2 期间（无 scanFile）移入回收站的 3 张 12/1 截图在系统 MediaStore 留有 3 条陈旧行（id 2427–2429，`_data` 指向 trash 目录、文件已不存在；用户已手动取回原图，相册网格正常显示）。M4-T1 起 `scanFile` 已避免新增陈旧行；既有 3 条可用 `content delete` 清理，不影响本 APP，**是否清理待用户决定** | 待裁决 |
 | 2026-12-02 | M4-T1（风险） | 方案书 §16.5 回收站目录位于 `Android/media/<pkg>/trash/`：**卸载应用时系统会连带删除该目录（含回收站内文件）**——本次换机卸载 0.3.0-M2 后目录已不存在即为例证。属方案书既定路径的已知代价（R4 之外的补充），APP 内无法规避；建议测试清单写明「卸载前先清空或取回回收站文件」。未改方案书，待用户裁决是否在二期改用非应用专属目录 | 待裁决 |
+| 2026-12-02 | M4-T2 | 方案书 §14 设置存储写 DataStore Preferences，但 DataStore 不在任务书 §3.1 白名单且本机离线无 Gradle 缓存 → 保留期先用 `AppSettings`（SharedPreferences，可替换实现），**未新增依赖**；M8-T2 设置页统一时若要改 DataStore 需先走 §0.5 阻塞流程并迁移该键（`myphoto_settings` / `trash_retention_days`） | 待裁决 |
+| 2026-12-02 | M4-T2 | UI 规格 P7 横幅「修改」写「→ P8 滚动到保留期项」，P8 设置页归 M8-T2 → 本期在 P7 内弹 7/30/90/永久 单选对话框（与 P8「单选对话框」交互一致，同一设置源），M8-T2 实装 P8 时复用 `AppSettings.retentionDays` 并把横幅改为跳转；未改文档 | 偏差记录（待 M8-T2 收口） |
+| 2026-12-02 | M4-T2 | 任务书 M4-T2 DoD「改短保留期可观察到删除通知」真机无法等真实保留期 → debug 包 P7 溢出菜单加两项「调试：最早项回拨 5 天（临期）/ 9 天（到期）」（`FLAG_DEBUGGABLE` 判定，release 不显示），仅改 trashedAt 后触发即时检查；正式包无此入口 | 已解决（工具性偏差，不影响用户口径） |
+| 2026-12-02 | M4-T2（真机） | ① 移入回收站时小米系统弹「提示：照片和视频被删除」通知：纯 `adb mv` 把文件移出 Pictures 同样触发（系统对媒体目录的 FileObserver 行为），非本 APP `scanFile` 所致，不影响功能；② 移入回收站不会在小米「最近删除」留下副本（4 个样本中仅被 `adb rm` 删除的那个出现 `.globalTrash` 副本）；③ POST_NOTIFICATIONS 在回收站首次有文件时请求一次（小米弹窗「始终允许」），拒绝则通知静默跳过、保留期清理照常 | 已解决（记录） |
 
 ### 9.4 AC 验收记录（M7-T3 填写）
 

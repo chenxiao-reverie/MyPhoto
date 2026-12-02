@@ -7,6 +7,10 @@ import com.chenxiao.myphoto.data.db.MyPhotoDatabase
 import com.chenxiao.myphoto.data.db.CompressTemplateDao
 import com.chenxiao.myphoto.data.db.MediaDao
 import com.chenxiao.myphoto.data.db.SizeTemplateDao
+import com.chenxiao.myphoto.data.settings.AppSettings
+import com.chenxiao.myphoto.data.settings.SharedPrefsAppSettings
+import com.chenxiao.myphoto.data.trash.SystemTrashNotifier
+import com.chenxiao.myphoto.data.trash.TrashNotifier
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -38,4 +42,13 @@ object DataModule {
     @Singleton
     fun provideWorkManager(@ApplicationContext context: Context): WorkManager =
         WorkManager.getInstance(context)
+
+    // ---- 设置 / 回收站保留期（M4-T2）----
+    @Provides
+    @Singleton
+    fun provideAppSettings(impl: SharedPrefsAppSettings): AppSettings = impl
+
+    @Provides
+    @Singleton
+    fun provideTrashNotifier(impl: SystemTrashNotifier): TrashNotifier = impl
 }
