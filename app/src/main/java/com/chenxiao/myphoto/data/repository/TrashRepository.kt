@@ -20,8 +20,9 @@ import javax.inject.Singleton
  * - 恢复 / 彻底删除 / 清空（M4-T1）：恢复 = rename 回原路径（占用则加「(恢复)」后缀），
  *   彻底删除 = File.delete + 删行；
  * - 保留期与到期清理由 TrashRetention（M4-T2）负责，复用本类 deleteForever。
- * 目录：/storage/emulated/0/Android/media/<包名>/trash/（扫描器已排除 Android/ 区，不会重新入库；
- * 目录内放 .nomedia，系统媒体库也不索引 → R4「系统相册不可见」）。
+ * 目录（M7 附带迁移，2026-12-02 裁决）：/storage/emulated/0/MyPhoto/.trash/
+ *   （含 .nomedia；卸载应用不丢文件；扫描器对「.」开头目录 SKIP_SUBTREE，不会重新入库 → R4 仍成立）。
+ * 旧目录 Android/media/<包名>/trash/ 由 migrateLegacyTrash() 首次启动时 rename 迁移。
  * 所有批量操作单项失败不中断，返回首条失败原因供 Snackbar「{原因}」。
  */
 @Singleton
@@ -34,9 +35,17 @@ class TrashRepository @Inject constructor(
     /** 恢复 / 彻底删除等批量操作结果：done 成功数、failed 失败数、error 首条失败原因 */
     data class OpResult(val done: Int, val failed: Int, val error: String? = null)
 
+    /** M7 附带迁移结果：moved 成功数、failed 失败数 */
+    data class MigrateResult(val moved: Int, val failed: Int)
+
     private val packageName = "com.chenxiao.myphoto"
 
+    /** 新回收站目录（v0.7.0 起）：/storage/emulated/0/MyPhoto/.trash/（卸载应用不丢文件） */
     fun trashDir(): File =
+        File(Environment.getExternalStorageDirectory(), "MyPhoto/.trash")
+
+    /** 旧回收站目录（≤v0.6.0）：Android/media/<包名>/trash/（卸载应用即删除） */
+    fun legacyTrashDir(): File =
         File(Environment.getExternalStorageDirectory(), "Android/media/$packageName/trash")
 
     fun observeTrashed(): Flow<List<MediaItem>> = mediaDao.observeTrashed()
@@ -50,6 +59,56 @@ class TrashRepository @Inject constructor(
         val nomedia = File(dir, ".nomedia")
         if (!nomedia.exists()) nomedia.createNewFile()
         return dir
+    }
+
+    /**
+     * M7 附带项：旧目录 → 新目录迁移（首次启动执行一次）。
+     * 逐文件 rename（同卷原子移动）；新目录已存在同名文件 → 加时间戳后缀，绝不覆盖。
+     * 迁移后更新 DB 行 path/parentDir（回收站行 trashed=1），失败单项不中断。
+     * 旧目录清空后删除（有残留则保留现场）；重复调用安全（旧目录不存在即无操作）。
+     */
+    suspend fun migrateLegacyTrash(): MigrateResult {
+        val legacy = legacyTrashDir()
+        if (!legacy.exists() || !legacy.isDirectory) return MigrateResult(0, 0)
+        val legacyFiles = legacy.listFiles { f -> f.isFile } ?: emptyArray()
+        if (legacyFiles.isEmpty()) {
+            legacy.deleteRecursively()
+            return MigrateResult(0, 0)
+        }
+        val dir = ensureTrashDir()
+        var moved = 0
+        var failed = 0
+        for (file in legacyFiles) {
+            try {
+                val target = uniqueTargetIn(dir, file.name)
+                Files.move(file.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                // 更新回收站行：path/parentDir 指向新位置
+                val rows = mediaDao.getTrashed().filter { it.path == file.path }
+                if (rows.isNotEmpty()) {
+                    mediaDao.updateAll(rows.map { it.copy(path = target.path, parentDir = dir.path) })
+                }
+                moved++
+            } catch (e: Exception) {
+                failed++
+            }
+        }
+        // 旧目录清空后删除（只删空目录；有残留说明 rename 失败，保留现场）
+        val remaining = legacy.listFiles()?.isEmpty() ?: true
+        if (remaining) legacy.deleteRecursively()
+        return MigrateResult(moved, failed)
+    }
+
+    /** 新目录内唯一目标名：同名冲突加时间戳，绝不覆盖 */
+    private fun uniqueTargetIn(dir: File, fileName: String): File {
+        val direct = File(dir, fileName)
+        if (!direct.exists()) return direct
+        val base = fileName.substringBeforeLast('.')
+        val ext = fileName.substringAfterLast('.', "")
+        return if (ext.isEmpty() || ext == fileName) {
+            File(dir, "${base}_${System.currentTimeMillis()}")
+        } else {
+            File(dir, "${base}_${System.currentTimeMillis()}.$ext")
+        }
     }
 
     /**
