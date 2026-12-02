@@ -1,7 +1,8 @@
 # MyPhoto · M7 元数据净化真机测试清单
 
-> 版本：v1.0（2026-12-02）· 对应 APK：app-debug.apk（M7，versionName 0.7.0-M7；单测 209/209）
+> 版本：v1.1（2026-12-02，走查修复）· 对应 APK：app-debug.apk（M7，versionName 0.7.0-M7；单测 209/209）
 > 验收结果：**AC13 全链路真机通过**（JPEG/PNG/WebP 三格式 + live 图分支 + 批量队列 + 三态之 SAVE_AS）；OVERWRITE 模式复用 M6 已验机制（单测 + 代码走查）；UI 入口走查项见文末
+> **v1.1 变更（2026-12-02 真机走查裁决）**：去除两弹窗（MetadataSanitizeDialog / CompressConfirmDialog）「记住此方式，不再提醒」选框——输出方式每次弹窗现选（根因：净化链路记忆为半残实现，勾选只写设置默认值、弹窗仍每次出现；压缩链路记忆虽有效但同款机制一并移除以保交互一致）。设置页「默认输出方式」策略保留（覆盖/另存时压缩不弹窗直跑；每次询问时弹窗预选默认值）。commit 64b8b23
 > **真机约束**：所有输入均为自制样本（PC 端合成 push 至 /sdcard/Pictures/ 与 /sdcard/DCIM/Camera/，只读原文件），验证后已全部删除；设备无自制样本残留；用户文件零改动
 > 设备：小米 15 Ultra（f090d81a，Android 17/API 37）· 全程 logcat FATAL EXCEPTION = 0
 > 验证工具链：debug-only `SanitizeSpikeActivity`（adb 驱动）+ PC 端 metadata-extractor 2.21.0 第三方断言 + Python 字节级 chunk/段扫描
@@ -57,6 +58,7 @@
 | T-20 | SAVE_AS（默认询问兜底） | ✓ | 全部 spike task/batch 落盘验证均走 SAVE_AS（产物 *_compressed.*） |
 | T-21 | OVERWRITE（原图进回收站可逆） | ✓（单测 + 代码） | sanitizeCore 复用 CompressOutputPolicy.prepareOverwrite（M4 回收站机制已真机验证）；真机未重复构造覆盖场景（避免污染用户目录） |
 | T-22 | ASK 兜底 SAVE_AS | ✓（代码走查） | CompressOutputPolicy.resolveMode：ASK → SAVE_AS，绝不静默覆盖 |
+| T-22b | 输出方式每次询问（走查裁决后） | ✓（编译+冒烟，待视觉走查） | 「记住此方式」选框已移除（commit 64b8b23）：两弹窗 onConfirm 签名去 remember 参数、VM 去记忆写设置逻辑、设置页默认策略保留；assembleDebug 通过、冷启动无 FATAL、spike detect 两次 DETECT-OK（管线运行时完好）；弹窗视觉无选框待用户确认 |
 | T-23 | RAW/DNG/HEIC/视频「暂不支持」 ⭐ | ✓ | unsupported 模式：DNG dispatch=UNSUPPORTED；sanitize/sanitizeTask 均返回错误文案「RAW 文件不参与净化（重编码会毁数据）」；UI 入口跳过并提示（enqueueSanitizeBatch 计数 skipped） |
 
 ## 6. 回收站目录迁移（M7 附带项）
@@ -85,6 +87,7 @@
 | F-02 | live 混合 APP1（Adobe XMP 前缀 + GCamera 标记共存）被检测摘要分类为 XMP → REMOVED 谎报「XMP」（实际保留） | SegmentInventory 增 isGCameraPayload 判定（与 rewriter/verifier 同口径），分类为「GCamera live 标记」不进移除清单；SanitizePipeline OTHER 分支同步豁免；真机复验 REMOVED 不再含 XMP |
 | F-03 | SegmentInventory APP 序号 off-by-one（APP3 显示为 APP4） | `appNum = byteValue - 0xE0`（去 +1） |
 | F-04 | OTHER 段（APP3/APP4/APP14 Adobe 等）漏报移除预览 | buildRemovedSummary OTHER 分支兜底改为输出 label（GCamera 豁免）；真机 REMOVED 如实含「APP14 Adobe」「APP3」「APP4」 |
+| F-05 | 净化弹窗勾「记住此方式，不再提醒」后输出方式仍有内容（记忆承诺未兑现） | 根因：净化链路记忆为半残实现——勾选只写 settings 默认值，但净化弹窗入口不判断默认值、每次必弹，RadioGroup 仍全列；压缩链路记忆有效但同款机制一并移除（用户裁决「算了，把选框去了」）。改动：两弹窗删选框 UI + onConfirm 去 remember 参数；GalleryViewModel/DetailViewModel/CompressLaunchViewModel 去记忆写设置逻辑；设置页默认输出方式策略保留（覆盖/另存时压缩不弹窗直跑）。文档同步：方案书 D14、UI 规格 v1.4、任务书 M6-T2/M7-T3/§9.3 |
 
 ## 9. 证据命令
 
@@ -108,7 +111,8 @@ $ADB logcat -d -s SanitizeSpike:I
 
 ## 10. 待用户走查（UI 层，spike 无法覆盖）
 
-1. 详情页 more →「元数据净化…」弹窗：检测摘要卡展示（发现哪些段）+ GPS/缩略图开关 + 输出方式三态
+1. 详情页 more →「元数据净化…」弹窗：检测摘要卡展示（发现哪些段）+ GPS/缩略图开关 + 输出方式两项（覆盖/另存，每次弹窗现选，无「记住」选框——v1.1 走查修复后口径）
 2. 批量栏溢出菜单 →「净化」→ 多选入队 → 任务中心结果行「已移除…（−X KB）」展示
 3. T-12 系统相册对净化后 live 图的动态识别（APP3/APP4 去除后的兼容性观察）
 4. RAW/HEIC 项「净化」入口的「暂不支持」提示文案
+5. **v1.1 新增**：压缩入口（批量栏「压缩」/详情页压缩）弹窗同样无「记住此方式」选框；设置页默认输出方式改为覆盖/另存时压缩不弹窗直跑的行为保持（M6 已验机制，不回归）
