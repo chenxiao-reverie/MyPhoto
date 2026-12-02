@@ -22,6 +22,7 @@
 | T-06 | 覆盖模式原图进回收站 | ✓（单测 + 代码） | `CompressOutputPolicy.prepareOverwrite` 调 `TrashRepository.moveToTrash`（M4 已真机验证可逆），真机未重复构造覆盖场景 |
 | T-07 | P4c 模板 CRUD | ✓（单测） | 新建 trim/末位 sortIndex、编辑保留 isBuiltin+sortIndex、删除；校验 5 项（质量40–95/SCALE/码率） |
 | T-08 | 批量压缩入口 UI | 待用户走查 | P1/P3 批量栏「压缩」按钮已启用，点后弹确认框并入队；设备锁屏期间未能完成 UI 点击走查 |
+| T-20 | 弹窗语义（走查纠正后真机复验） ⭐ | ✓ | 真机走查：弹窗输出方式**仅「覆盖原图 / 另存副本」两项**（“每次询问”归设置页策略）；勾「记住此方式」出现说明「下次按『另存副本』直接执行」；确定后 `compress_output_mode=SAVE_AS` 持久化；**再次点压缩不再弹窗、直接入队**（产物 `_compressed_compressed.jpg` 生成）；随后经设置页改回「每次询问」（3 项可选）并清空任务记录，测试产物已删 |
 
 ## 2. 视频队列与任务中心（AC12，M6-T4/T5）
 

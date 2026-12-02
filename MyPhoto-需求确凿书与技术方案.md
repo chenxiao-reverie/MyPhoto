@@ -360,7 +360,7 @@ data class CompressTemplate(
 - 统计中心：Tab1 空间占用（类别/文件夹+下钻）；Tab2 拍摄分析（焦段柱状图 7 组含未知斜纹、机型环形图 Top5+其他、数量/空间双维度、点击下钻）；Canvas 自绘；聚合走索引 ≤5 秒。
 
 ### 16.8 压缩引擎与发布模板
-- 输出方式三态（D14）：ConfirmDialog + 「记住此方式」+ 设置页默认；覆盖 = 原图进回收站可逆；另存 = `_compressed` 后缀或统一目录。
+- 输出方式（D14）：**三态属于设置页默认值**（每次询问 / 覆盖原图 / 另存副本）；**ConfirmDialog 只列两种落盘方式（覆盖 / 另存）+「记住此方式，不再提醒」**——勾选后把所选落盘方式写为默认，下次不再弹窗；设置默认非「每次询问」时直接按默认执行、不弹窗。「每次询问」不是落盘方式，不得出现在弹窗的单选组里。覆盖 = 原图进回收站可逆；另存 = `_compressed` 后缀或统一目录。
 - ImageCompressor（D16）：inSampleSize → SCALE/CROP → 质量迭代（targetSizeKb，q 下限 40，≤6 轮）→ EXIF 方向回写。
 - RAW「导出 JPG」（D17）：嵌入最大预览 → q90，弹窗明示分辨率；二期 LibRaw 升级。
 - VideoTranscoder（D15）：Media3 Transformer（缩放 effect + 码率）→ H.264 MP4 → 三态落盘。

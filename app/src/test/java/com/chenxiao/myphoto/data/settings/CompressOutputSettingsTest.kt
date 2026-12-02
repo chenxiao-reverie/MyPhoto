@@ -53,4 +53,54 @@ class CompressOutputSettingsTest {
         assertEquals(CompressOutputMode.ASK, CompressOutputMode.from(null))
         assertEquals(CompressSaveLocation.SUFFIX, CompressSaveLocation.from("BOGUS"))
     }
+
+    // ---- 落盘方式解析（UI 规格 §5：ASK 不是落盘方式，只决定是否弹窗）----
+
+    @Test
+    fun `ASK不作为落盘方式始终兜底另存`() {
+        assertEquals(
+            CompressOutputMode.SAVE_AS,
+            com.chenxiao.myphoto.data.compress.CompressOutputPolicy.resolveMode(
+                requested = CompressOutputMode.ASK, configured = CompressOutputMode.OVERWRITE
+            )
+        )
+        assertEquals(
+            CompressOutputMode.SAVE_AS,
+            com.chenxiao.myphoto.data.compress.CompressOutputPolicy.resolveMode(
+                requested = null, configured = CompressOutputMode.ASK
+            )
+        )
+    }
+
+    @Test
+    fun `显式落盘方式优先于设置默认`() {
+        assertEquals(
+            CompressOutputMode.OVERWRITE,
+            com.chenxiao.myphoto.data.compress.CompressOutputPolicy.resolveMode(
+                requested = CompressOutputMode.OVERWRITE, configured = CompressOutputMode.ASK
+            )
+        )
+        assertEquals(
+            CompressOutputMode.SAVE_AS,
+            com.chenxiao.myphoto.data.compress.CompressOutputPolicy.resolveMode(
+                requested = CompressOutputMode.SAVE_AS, configured = CompressOutputMode.OVERWRITE
+            )
+        )
+    }
+
+    @Test
+    fun `未指定时沿用设置默认`() {
+        assertEquals(
+            CompressOutputMode.OVERWRITE,
+            com.chenxiao.myphoto.data.compress.CompressOutputPolicy.resolveMode(
+                requested = null, configured = CompressOutputMode.OVERWRITE
+            )
+        )
+        assertEquals(
+            CompressOutputMode.SAVE_AS,
+            com.chenxiao.myphoto.data.compress.CompressOutputPolicy.resolveMode(
+                requested = null, configured = CompressOutputMode.SAVE_AS
+            )
+        )
+    }
 }

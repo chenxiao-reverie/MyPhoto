@@ -1,21 +1,22 @@
 package com.chenxiao.myphoto.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import com.chenxiao.myphoto.data.db.CompressTemplate
 import com.chenxiao.myphoto.data.db.MediaItem
 import com.chenxiao.myphoto.data.settings.CompressOutputMode
-import com.chenxiao.myphoto.data.tasks.CompressTask
-import com.chenxiao.myphoto.worker.CompressWorker
 
 /**
- * 压缩启动器（M6-T4/T5）：批量选中项点击「压缩」→ 输出方式/模板确认 → 任务入队 + 启动 Worker。
- * 宿主只需提供选中 MediaItem；模板/设置/队列由共享 VM（CompressLaunchViewModel）提供，P1/P3 共用。
+ * 压缩启动器（M6-T4/T5，对齐 UI 规格 §5）：
+ * - 设置默认方式 = 每次询问 → 弹 CompressConfirmDialog（覆盖/另存 + 记住勾选 + 模板 chips）；
+ * - 设置默认方式 = 覆盖/另存 → **不弹窗**，直接按默认方式入队执行；
+ * - 勾「记住此方式」→ 落盘方式写为默认，后续不再弹窗。
+ * 宿主只需提供选中 MediaItem；模板/设置/队列由共享 VM 提供，P1/P3/P5 共用。
  */
 @Composable
 fun CompressLaunchDialog(
@@ -23,39 +24,48 @@ fun CompressLaunchDialog(
     onDismiss: () -> Unit,
     vm: CompressLaunchViewModel = hiltViewModel()
 ) {
-    val context = LocalContext.current
-    val configuredMode by vm.settings.compressOutputMode.collectAsState(initial = CompressOutputMode.ASK)
+    val configured by vm.settings.compressOutputMode.collectAsState(initial = null)
     val templates by vm.templates.collectAsState()
+    var launched by remember { mutableStateOf(false) }
 
-    CompressConfirmDialog(
-        templates = templates,
-        defaultMode = configuredMode,
-        onConfirm = { mode, remember, templateId ->
-            if (remember && mode != CompressOutputMode.ASK) vm.rememberMode(mode)
-            val now = System.currentTimeMillis()
-            val tasks = items.map { item ->
-                CompressTask(
-                    id = now + item.id,
-                    sourcePath = item.path,
-                    fileName = item.fileName,
-                    mediaItemId = item.id,
-                    category = item.category,
-                    templateName = templates.firstOrNull { it.id == templateId }?.name ?: "默认模板",
-                    templateId = templateId ?: templates.firstOrNull()?.id ?: 0L,
-                    status = CompressTask.STATUS_QUEUED,
-                    beforeBytes = item.sizeBytes,
-                    outputMode = mode.store,
-                    createdAt = now
-                )
-            }
-            vm.store.enqueue(tasks)
-            WorkManager.getInstance(context).enqueue(
-                OneTimeWorkRequestBuilder<CompressWorker>().build()
+    val mode = configured ?: return // 等设置首次发射，避免误弹
+    val defaultTemplate = vm.defaultTemplate()
+
+    // 默认非「每次询问」且模板可用：不弹窗，直接按默认方式执行
+    LaunchedEffect(mode, templates, launched) {
+        if (launched) return@LaunchedEffect
+        if (mode != CompressOutputMode.ASK && templates.isNotEmpty()) {
+            launched = true
+            vm.launch(
+                items = items,
+                mode = mode,
+                remember = false,
+                templateId = defaultTemplate?.id,
+                templateName = defaultTemplate?.name ?: "默认模板"
             )
             onDismiss()
-        },
-        onDismiss = onDismiss
-    )
+        }
+    }
+
+    // 求解模式为「每次询问」，或没有可用模板（需让用户看到「暂无模板」提示）时弹窗
+    if (mode == CompressOutputMode.ASK || templates.isEmpty()) {
+        CompressConfirmDialog(
+            templates = templates,
+            defaultMode = mode,
+            defaultTemplateId = defaultTemplate?.id,
+            onConfirm = { chosen, remember, templateId ->
+                vm.launch(
+                    items = items,
+                    mode = chosen,
+                    remember = remember,
+                    templateId = templateId,
+                    templateName = templates.firstOrNull { it.id == templateId }?.name ?: "默认模板"
+                )
+                onDismiss()
+            },
+            onDismiss = onDismiss
+        )
+    }
 }
 
 /** 供宿主判断是否有可用模板（空模板时压缩按钮置灰） */

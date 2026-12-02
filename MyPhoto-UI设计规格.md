@@ -223,7 +223,7 @@ P2/P3/P4b/P4c/P5/P9/P8 均为相册 Tab 内的二级页面（返回回 P1）
 | `BottomNavBar` | 3 Tab，选中 accentWeak 胶囊包图标，标签 `t.badge`；回收站非空时图标右上 4dp accent 圆点 | 全局 |
 | `BatchActionBar` | 深色浮条 #26251F 圆角 16，悬浮底部 16dp；左计数+全选，右操作按钮组（相册来源：压缩 + 移入回收站）+ 溢出菜单「元数据净化」 | P1/P3/P7 |
 | `ConfirmDialog` | M3 AlertDialog：标题 + 说明 + 取消/危险主按钮（danger 文字） | 删除/清空/恢复默认/全盘重扫 |
-| `CompressConfirmDialog` | 输出方式选择（覆盖原图 | 另存副本）+ 勾选「记住此方式，不再提醒」+ 模板选择 chips（pinned 优先）+ 预估时长行；RAW 项自动切换为「导出为 JPG」文案并明示输出分辨率 | 压缩触发处（P1/P3/P5） |
+| `CompressConfirmDialog` | 输出方式选择（覆盖原图 | 另存副本）——**仅两种落盘方式；「每次询问」是设置页策略，不在此列** + 勾选「记住此方式，不再提醒」（勾选=写默认，下次不弹窗）+ 模板选择 chips（pinned 优先）+ 预估时长行；RAW 项自动切换为「导出为 JPG」文案并明示输出分辨率 | 压缩触发处（P1/P3/P5） |
 | `MetadataSanitizeDialog` | **净化前检测摘要卡**（发现：XMP/IPTC/C2PA/GPS/MakerNotes/缩略图，各带「将移除」danger 徽章）+ 保留说明行（标准拍摄参数 / ICC / Orientation 恒保留）+ 开关（GPS 去除〔默认开〕、内嵌缩略图去除〔默认开〕）+ 输出方式三态与「记住」勾选（复用 D14 机制）；RAW/HEIC 项禁用并提示「暂不支持」；净化文案只承诺「移除清单内的元数据段」 | 净化触发处（P1/P3/P5） |
 | `TaskProgressBar` | 顶栏下 2dp 进度槽（扫描/压缩共用，互斥显示；压缩态文案「正在压缩 3/20」）+ 点击进 P9 | P1 全局 |
 | `Snackbar` | 底部浮出（BatchActionBar 之上），单条，3s 自动消失 | 恢复/复制路径等反馈 |

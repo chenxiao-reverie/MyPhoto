@@ -9,10 +9,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 压缩输出三态落盘策略（M6-T2，D14 / 方案书 §16.8）：
+ * 压缩输出落盘策略（M6-T2，D14 / 方案书 §16.8 / UI 规格 §5）：
  * - SAVE_AS：原图不动，输出到 _compressed 后缀（原目录）或统一目录
  * - OVERWRITE：原图先移入回收站（可逆），压缩产物落到原路径
- * - ASK：由 UI 每次询问后显式传入 mode，不应到达本策略的 ASK 分支
+ * - ASK 不是落盘方式，只作为「是否弹窗询问」的设置策略；落到本层时兜底为 SAVE_AS（绝不静默覆盖原图）
  */
 @Singleton
 class CompressOutputPolicy @Inject constructor(
@@ -27,15 +27,9 @@ class CompressOutputPolicy @Inject constructor(
         val trashOriginal: Boolean
     )
 
-    /** 按显式 mode 生成落盘计划；ASK 时回退到设置里的默认值 */
+    /** 按显式 mode 生成落盘计划；requested 为空时取设置默认，ASK 一律兜底 SAVE_AS */
     suspend fun planFor(sourcePath: String, requested: CompressOutputMode? = null): Plan {
-        val configured = appSettings.compressOutputModeSync()
-        val mode = when (val chosen = requested ?: configured) {
-            CompressOutputMode.ASK -> if (configured == CompressOutputMode.ASK) {
-                CompressOutputMode.SAVE_AS // ASK 必须由 UI 询问后显式传入；兜底不覆盖原图
-            } else configured
-            else -> chosen
-        }
+        val mode = resolveMode(requested, appSettings.compressOutputModeSync())
         val src = File(sourcePath)
         return when (mode) {
             CompressOutputMode.OVERWRITE -> Plan(
@@ -58,7 +52,7 @@ class CompressOutputPolicy @Inject constructor(
                 }
                 Plan(mode, target.path, target.path, false)
             }
-            CompressOutputMode.ASK -> error("unreachable")
+            CompressOutputMode.ASK -> error("resolveMode 已把 ASK 兜底为 SAVE_AS")
         }
     }
 
@@ -68,4 +62,12 @@ class CompressOutputPolicy @Inject constructor(
      */
     suspend fun prepareOverwrite(mediaItemId: Long): TrashRepository.MoveResult =
         trashRepository.moveToTrash(listOf(mediaItemId))
+
+    companion object {
+        /** 纯函数便于单测：ASK 不是落盘方式，兜底 SAVE_AS 保证不静默覆盖原图 */
+        fun resolveMode(requested: CompressOutputMode?, configured: CompressOutputMode): CompressOutputMode {
+            val chosen = requested ?: configured
+            return if (chosen == CompressOutputMode.ASK) CompressOutputMode.SAVE_AS else chosen
+        }
+    }
 }

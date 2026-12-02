@@ -53,9 +53,11 @@ interface AppSettings {
     }
 }
 
-/** D14 输出方式三态（落库字符串） */
+/** D14 输出方式设置：ASK 是“是否弹窗”的策略，OVERWRITE/SAVE_AS 才是落盘方式 */
 enum class CompressOutputMode(val store: String, val label: String) {
-    ASK("ASK", "每次询问"), OVERWRITE("OVERWRITE", "覆盖原图"), SAVE_AS("SAVE_AS", "另存副本");
+    ASK("ASK", "每次询问（弹窗选择）"),
+    OVERWRITE("OVERWRITE", "覆盖原图"),
+    SAVE_AS("SAVE_AS", "另存副本");
 
     companion object {
         fun from(store: String?): CompressOutputMode =

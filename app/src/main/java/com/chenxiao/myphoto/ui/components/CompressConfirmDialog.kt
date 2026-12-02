@@ -38,8 +38,9 @@ import com.chenxiao.myphoto.ui.theme.myPhoto
 
 /**
  * CompressConfirmDialog（UI 规格 §5，M6-T2 D14）：
- * 输出方式三态单选（每次询问 / 覆盖原图 / 另存副本）+「记住此方式」勾选 + 模板 chips（pinned 优先）
- * + 覆盖模式提示「原图将移入回收站，可恢复」。取消/确认文字钮，项目令牌风格。
+ * **只列两种落盘方式（覆盖原图 / 另存副本）** +「记住此方式，不再提醒」+ 模板 chips（pinned 优先）。
+ * 「每次询问」是设置页的默认值策略，不是输出方式——默认非「每次询问」时本弹窗不出现。
+ * 覆盖模式提示「原图将移入回收站，可恢复」。取消/确认文字钮，项目令牌风格。
  */
 @Composable
 fun CompressConfirmDialog(
@@ -52,9 +53,15 @@ fun CompressConfirmDialog(
     onDismiss: () -> Unit
 ) {
     val ink = myPhoto()
-    var mode by remember { mutableStateOf(defaultMode) }
+    // 弹窗里的输出方式只有两种；「每次询问」不是落盘方式
+    val destinations = listOf(CompressOutputMode.OVERWRITE, CompressOutputMode.SAVE_AS)
+    var mode by remember(defaultMode) {
+        mutableStateOf(
+            if (defaultMode in destinations) defaultMode else CompressOutputMode.SAVE_AS
+        )
+    }
     var remember by remember { mutableStateOf(false) }
-    var templateId by remember { mutableStateOf(defaultTemplateId) }
+    var templateId by remember(defaultTemplateId) { mutableStateOf(defaultTemplateId) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -80,11 +87,7 @@ fun CompressConfirmDialog(
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                     Spacer(Modifier.height(14.dp))
                     Text("输出方式", style = TypeTokens.section.copy(color = ink.textPrimary))
-                    listOf(
-                        CompressOutputMode.ASK,
-                        CompressOutputMode.OVERWRITE,
-                        CompressOutputMode.SAVE_AS
-                    ).forEach { option ->
+                    destinations.forEach { option ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -111,6 +114,11 @@ fun CompressConfirmDialog(
                             "原图将移入回收站（可恢复），压缩产物占用原路径",
                             style = TypeTokens.meta.copy(color = ink.danger)
                         )
+                    } else {
+                        Text(
+                            "原图保留，另存一份压缩产物",
+                            style = TypeTokens.meta.copy(color = ink.textSecondary)
+                        )
                     }
 
                     Row(
@@ -128,6 +136,12 @@ fun CompressConfirmDialog(
                         Text(
                             "记住此方式，不再提醒",
                             style = TypeTokens.body.copy(color = ink.textPrimary)
+                        )
+                    }
+                    if (remember) {
+                        Text(
+                            "下次按「${mode.label}」直接执行，不再弹窗；可在设置中改回「每次询问」",
+                            style = TypeTokens.meta.copy(color = ink.textSecondary)
                         )
                     }
 
@@ -168,8 +182,16 @@ fun CompressConfirmDialog(
                     TextButton(onClick = onDismiss) {
                         Text("取消", style = TypeTokens.body.copy(color = ink.textSecondary))
                     }
-                    TextButton(onClick = { onConfirm(mode, remember, templateId) }) {
-                        Text("确定", style = TypeTokens.section.copy(color = ink.accent))
+                    TextButton(
+                        onClick = { onConfirm(mode, remember, templateId) },
+                        enabled = rawExport || templateId != null
+                    ) {
+                        Text(
+                            "确定",
+                            style = TypeTokens.section.copy(
+                                color = if (rawExport || templateId != null) ink.accent else ink.textSecondary
+                            )
+                        )
                     }
                 }
             }
