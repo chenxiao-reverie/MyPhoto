@@ -68,7 +68,9 @@ fun ExifSheet(
     onDismiss: () -> Unit
 ) {
     val ink = myPhoto()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    // 只保留全展开锚点：内容高度变化（展开位置）时 M3 会重算锚点并重新 show()，
+    // 有半展开锚点就会从全展开弹回半屏；信息面板本身也无需半屏态
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,

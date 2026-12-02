@@ -72,7 +72,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | ---------- | ------------------------------------------------------------------------------------------- | ------- |
 | M1 骨架      | T1 工程初始化 · T2 数据模型 · T3 权限流 · T4 扫描器 · T5 主页网格 · T6 基础查看                                    | 全部 DONE（真机验收 2026-12-01） |
 | M2 筛选+模板   | T1 筛选引擎 · T2 模板管理页 · T3 批量多选 · T4 主页胶囊                                                      | 全部 DONE（真机待用户验收） |
-| M3 格式+EXIF | T1 RAW 预览 spike · T2 live 识别 spike · T3 live 播放 · T4 视频 · T5 EXIF 面板                        | 全部 DONE（adb 真机冒烟通过，手动走查待用户；DNG 无样本待补） |
+| M3 格式+EXIF | T1 RAW 预览 spike · T2 live 识别 spike · T3 live 播放 · T4 视频 · T5 EXIF 面板                        | 全部 DONE（adb 真机冒烟 + 用户走查回归轮通过；手动走查余项见测试清单 v1.2） |
 | M4 回收站     | T1 回收站核心 · T2 保留期 Worker                                                                    | 全部 TODO |
 | M5 统计中心    | T1 统计聚合 · T2 图表自绘 · T3 下钻与焦段筛选                                                              | 全部 TODO |
 | M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | 全部 TODO |
@@ -181,7 +181,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M2-T2              | DONE  | 2026-12-01 | M2-T2  | P4 模板管理：双组 Tab（记住停留组）/大小模板完整 CRUD（编辑/复制/重命名/置顶/删除二次确认）/P4b 规则编辑器（类别多选→按类别展开、行内校验、内置信息条）/两组长按拖拽排序回写 sortIndex（D19）/恢复默认 seed 落末位（确认弹窗）；单测 15 项全过。**压缩组 CRUD 编辑器（P4c）按任务书归 M6-T3，本期压缩组仅列表/置顶/排序/恢复默认；真机 AC8 由用户自行验收** |
 | M2-T3              | DONE  | 2026-12-01 | M2-T3  | 批量多选：P1/P3 长按进多选（默认勾选）、点击切换、全选（当前已加载项）、勾选圈（右上/行尾）、未选压暗；BatchActionBar（#26251F 圆角16 悬浮）= 压缩占位禁用 + 移入回收站 + 取消；移入回收站最小链路 `TrashRepository.moveToTrash`（同卷 rename 进 Android/media/<pkg>/trash + DB trashed/originalPath，失败不中断 Snackbar danger）；单测 4 项全过。**真机由用户自行验收** |
 | M2-T4              | DONE  | 2026-12-01 | M2-T4  | 主页胶囊行：pinned 大小模板按 sortIndex 横向滚动（选中态 accentWeak/accent）+ 末尾「管理模板」入口（→P4）；点胶囊 = 以模板为唯一条件一键直达 P3（北极星 ≤2 击）。**压缩组 pinned 胶囊待 M6 有压缩动作后再接入（方案书 §16.4 两组前缀图标）；真机由用户自行验收** |
-| M3-T1              | DONE  | 2026-12-02 | M3-T1  | RAW 内嵌预览：`RawPreviewExtractor`（TIFF IFD0/SubIFD/嵌套 IFD 扫描取最大 JPEG，JPEG 结构扫描兜底）+ `RawPreviewCache`（cache/raw_preview/<sha1>.jpg，键含 dateModified/size）+ Coil `RawPreviewFetcher` 接入缩略图/列表/详情。**真机 spike 2/2 ARW**（1616×1080、offset 135330、TIFF 路径命中 viaFallback=false）；A7C 预览 JPEG 无 EXIF、IFD0 Orientation=8 → 注入最小 Exif APP1 让 Coil 按竖向显示。**小米 DNG 无样本（手机无 .dng），T-04 待补拍** |
+| M3-T1              | DONE  | 2026-12-02 | M3-T1  | RAW 内嵌预览：`RawPreviewExtractor`（TIFF IFD0/SubIFD/嵌套 IFD 扫描取最大 JPEG，JPEG 结构扫描兜底）+ `RawPreviewCache`（cache/raw_preview/<sha1>.jpg，键含 dateModified/size）+ Coil `RawPreviewFetcher` 接入缩略图/列表/详情。**真机 spike 2/2 ARW**（1616×1080、offset 135330、TIFF 路径命中 viaFallback=false）；A7C 预览 JPEG 无 EXIF、IFD0 Orientation=8 → 注入最小 Exif APP1 让 Coil 按竖向显示。**小米 DNG 2/2 补验（2026-12-02 用户补拍专业模式样本）**：4096×3072 内嵌预览、TIFF 路径、Orientation=6 注入，网格/详情竖向正确 |
 | M3-T2              | DONE  | 2026-12-02 | M3-T2  | live 四级识别：XMP Container（级 1）/ MicroVideoOffset（级 2）/ SEF（级 3）/ 尾段 ftyp 扫描（级 4，尾向分窗）+ `MotionPhotoValidator` box 链校验。**真机 spike 7/7 动态样本识别**（6 小米 GCAMERA_CONTAINER + 1 微信 MICROVIDEO），offset 与暴力扫描 ftyp 真值逐一相等，5/5 普通 JPG 零误判。基于小米 15 Ultra 实测修正：级 1 按 Mime 选视频项（GainMap 项也带 Length）、扣除 `Item:Padding`；级 4 由「只看最后 1MB」改尾向分窗（小米 MP4 2.4MB）。详见 §9.3 |
 | M3-T3              | DONE  | 2026-12-02 | M3-T3  | live 播放：`LiveVideoExtractor`（按 offset 切 MP4，级 4 结果按 `Mp4Boxes` 裁尾）→ cache/live_video/<sha1>.mp4 → ExoPlayer；详情页 LIVE 徽标 + 播放钮（播放中变 ✕，播完回静帧）。**真机通过**：MVIMG_20261005_154116 播放/回静帧正常，缓存 2506924 字节 = Item:Length |
 | M3-T4              | DONE  | 2026-12-02 | M3-T4  | 视频：ExoPlayer + `PagerFriendlyPlayerView`（横向拖动交给 Pager）+ 控制器；扫描器把 `METADATA_KEY_VIDEO_ROTATION` 90/270 的宽高对调入索引；P3 行显示「MP4 · 时长 · 分辨率」。**真机通过**（手机无在库视频，临时推入动态照片 MP4 验证后已删除）：自动播放、翻页、竖屏 1008×1344 正确 |
@@ -189,7 +189,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 
 **M1 真机验收：2026-12-01 完成，T-01~T-29 全项通过（测试清单 v1.1，含 T-07 三路替代核对）。**
 **M2 真机验收：2026-12-01 完成（测试清单 v1.0 走查 + adb 驱动抽查）。遗留 1 项崩溃类问题已定位待合入修复，见 §9.3 RawQuery 悬空参数。**
-**M3 真机验收：2026-12-02 adb 自动冒烟通过（测试清单 v1.1：18 项 ✓、1 项部分、13 项待用户手动走查；全量单测 113/113）。遗留：小米 DNG 无样本（T-04）；覆盖安装因换机签名不一致未能验证（T-01）。**
+**M3 真机验收：2026-12-02 adb 自动冒烟通过（测试清单 v1.1：18 项 ✓、1 项部分、13 项待用户手动走查；全量单测 113/113）。回归轮（同日 11:30–11:45，测试清单 v1.2）：用户反馈「位置展开跳回顶部」「返回过渡不自然」已修复并录屏验证；小米 DNG 2/2 补验通过。遗留：覆盖安装因换机签名不一致未能验证（T-01，下次发版验）。**
 
 ### 9.2 版本锁定记录（M1-T1 填写）
 
@@ -249,7 +249,9 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-02 | M3-T1（真机安装） | 覆盖安装失败 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`：手机上 M2 包由另一台电脑的 debug keystore 签名（证书 SHA-256 `c3774a53…`），本机 `~/.android/debug.keystore` 为 `72bf0f7f…`，无原钥匙 → **用户卸载旧包后全新安装 0.3.0-M3**；全新安装后先用 `appops set … MANAGE_EXTERNAL_STORAGE allow` 授权再重扫（2,426 项）。**T-01「覆盖安装索引不丢」本轮未能验证** | 已解决（T-01 待下次发版验证） |
 | 2026-12-02 | M3-T5 | `ExifInterface` 白平衡常量（`WHITE_BALANCE_AUTO` 等）为 Short 而非 Int，`when` 匹配需统一类型；闪光灯按位解释（触发/未触发/强制/抑制）格式化为「强制闪光（未触发）」；镜头字段为空显示「—」 | 已解决 |
 | 2026-12-02 | M3（编译坑） | ① KDoc 内写 `video/*` 会被当成注释结束 → 改写措辞；② `object` 内不能再写 `companion object`；③ Coil 3.0.4 `Fetcher` 签名为 `ImageSource`（非 `key: Any`）；④ JUnit 4.12 `assertArrayEquals` 无 range 重载 → `copyOfRange`；⑤ 同一测试内两次 `fileOf` 同名文件冲突 → 传 name 参数 | 已解决 |
-| 2026-12-02 | M3-T1（DoD） | DoD 要求「小米 DNG」验证，手机无 DNG 样本，仅 A7C ARW 2/2 验证 → DNG 路径走同一 TIFF 解析（DNG 的 IFD0 预览 + SubIFD 全尺寸），逻辑已覆盖但**未经真实样本**；请用户补拍专业模式 DNG 后跑 `RawSamplesSpikeTest` | 待补样本 |
+| 2026-12-02 | M3-T1（DoD） | DoD 要求「小米 DNG」验证，首轮手机无 DNG 样本 → 用户补拍专业模式 DNG 2 个（`DCIM/Camera/Raw/`）后 `RawSamplesSpikeTest` 2/2：4096×3072、offset 7030916 / 7540936、viaFallback=false、Orientation=6 注入；真机网格/详情竖向正确。DNG 的 EXIF 只含 Make/Model（小米 DNG 不写标准拍摄参数，macOS ImageIO 读数一致）→ 面板焦距等显示「—」属数据事实 | 已解决（真机验证） |
+| 2026-12-02 | M3-T5（用户走查） | EXIF 面板全展开态点「位置信息（点击展开）」后整张面板弹回半屏、可见区变成拍摄参数，需再上滑才能看到坐标。录屏复现：点击后下一帧面板顶边落到 y=1600（屏高一半）。根因：M3 1.3.1 `ModalBottomSheet` 在内容高度变化时重算锚点并重新 show()，`skipPartiallyExpanded=false` 给了它可回落的半展开锚 → 改为 `skipPartiallyExpanded = true`（信息面板只需全展开）；录屏验证面板底部对齐、向上长高两行、坐标原地出现 | 已解决（真机录屏验证） |
+| 2026-12-02 | 导航（用户走查） | 详情页返回相册过渡不自然，录屏（50ms/帧）拆成两段：① NavHost 默认 700ms 交叉淡入，照片一直「透」在网格下到 2.2s 才干净；② NavHost 的 inset padding 随 `currentRoute` 瞬变——返回第一帧详情页被状态栏+底栏高度挤压（照片上移约 165px）、底栏瞬现。修法：NavHost 改为「新页淡入盖在旧页上 / 返回时顶层淡出露出下层」220ms、无交叉淡入；inset 移入各 destination（顶层页含底栏高度），底栏隐藏时用同高 Spacer 占位保证 `innerPadding` 恒定、显隐 220ms 淡入淡出；详情页大图以缩略图内存缓存为占位（`memoryCacheKey` / `placeholderMemoryCacheKey`），打开不再闪黑。录屏验证照片、视频（杜比视界 `c2.qti.dv.decoder`）两种返回均无挤压、无透底；模板页顶栏 / Tab 切换 inset 回归正常 | 已解决（真机录屏验证） |
 
 ### 9.4 AC 验收记录（M7-T3 填写）
 
@@ -259,7 +261,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | AC2（筛选 ≤2 击、万级 ≤5 秒） | **真机通过（2026-12-01，adb 驱动 + 截图）** | 自定义「全部 ≥35MB」→ 按钮「查看 3 项结果」→ P3 列表 3 项（IMG_20260610 48.2MB / DSC09844.ARW 47.2MB / DSC06184.ARW 46.8MB），与 `sqlite3` 直接核对 media_items 完全一致；P2 点模板 chip 与主页胶囊两条路径均直达标题「一刻相册超限」3 项；响应即时（无计时器，2,423 项目录）。**万级 ≤5 秒待库量增长后补测** |
 | AC8（模板管理） | 真机部分通过（2026-12-01） | adb 驱动：主页「管理模板」→ P4 顶栏在状态栏下方、Tab/卡片/图钉/摘要正确、溢出菜单、恢复默认确认弹窗渲染正常（浅/深色截图）；新建/编辑/拖拽/删除由用户走查；单测 TemplateRepositoryTest 8 项 + TemplateDraftCodecTest 7 项通过 |
 | AC7（阶段性） | M1 观察通过（2026-12-01） | T-28 半天无致命崩溃、T-29 进程回收索引不丢；持续观察至 M7 终验 |
-| AC3（RAW 内嵌预览） | 阶段通过（M3，2026-12-02 adb 真机） | 筛选 RAW → 2 项，P3 行与网格缩略图均为内嵌预览、竖拍 DSC06184 方向正确；`RawSamplesSpikeTest` 2/2 ARW 1616×1080（TIFF 路径）；cache/raw_preview 2 个 `<sha1>.jpg` 字节数与报表一致。**DNG 无样本待补** |
+| AC3（RAW 内嵌预览） | 阶段通过（M3，2026-12-02 adb 真机） | 筛选 RAW → 2 项，P3 行与网格缩略图均为内嵌预览、竖拍 DSC06184 方向正确；`RawSamplesSpikeTest` ARW 2/2 1616×1080 + 小米 DNG 2/2 4096×3072（均 TIFF 路径）；cache/raw_preview 2 个 `<sha1>.jpg` 字节数与报表一致 |
 | AC4（live 识别与播放） | 阶段通过（M3，2026-12-02 adb 真机） | `LiveSamplesSpikeTest` 7/7 动态识别（6 GCAMERA_CONTAINER + 1 MICROVIDEO，offset == ftyp 真值）、5/5 普通 JPG 零误判；详情页 LIVE 徽标 + ▶ → 圆角卡片播放 → 播完回静帧；cache/live_video mp4 2506924 字节 = Item:Length |
 | AC6（视频播放） | 阶段通过（M3，2026-12-02 adb 真机，临时样本） | 手机无在库视频，用动态照片切出的真实 MP4 临时入库验证：自动播放、控制器、播放中左右翻页、竖屏 1008×1344；验证后已删除。**用户自拍视频后请复测 T-18/T-19** |
 | AC10（EXIF 面板） | 阶段通过（M3，2026-12-02 adb 真机） | 小米 JPG：机型/焦距 8.7mm（等效 46mm）/F1.63/1/8/ISO 1250/−2 EV/白平衡/闪光灯/时间/文件信息/位置折叠态；A7C ARW：ILCE-7C/E 28-200mm/97mm/F5.6/1/100/ISO 200 |

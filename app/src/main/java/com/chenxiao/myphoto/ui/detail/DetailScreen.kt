@@ -45,6 +45,7 @@ import androidx.media3.common.util.UnstableApi
 import com.chenxiao.myphoto.data.db.Categories
 import com.chenxiao.myphoto.data.db.MediaItem
 import com.chenxiao.myphoto.ui.components.mediaCoilModel
+import com.chenxiao.myphoto.ui.components.thumbnailCacheKey
 import com.chenxiao.myphoto.ui.theme.ShapeTokens
 import com.chenxiao.myphoto.ui.theme.TypeTokens
 import com.chenxiao.myphoto.ui.theme.myPhoto
@@ -174,6 +175,7 @@ private fun DetailPageContent(
                 ZoomableImage(
                     model = mediaCoilModel(item),
                     contentDescription = item.fileName,
+                    placeholderMemoryCacheKey = thumbnailCacheKey(item),
                     error = rawPlaceholder,
                     onZoomStateChanged = onZoomStateChanged
                 )

@@ -36,6 +36,7 @@ import kotlin.math.abs
  * - 双指：1x–5x，超界回弹（上限 8x 触发回弹至 5x）
  * - 缩放时单指拖动；未缩放时不消费事件 → HorizontalPager 左右滑
  * @param model Coil 模型：File（JPG/HEIC/GIF…）或 RawPreviewModel（RAW 内嵌预览，M3-T1）
+ * @param placeholderMemoryCacheKey 缩略图缓存键（见 thumbnailCacheKey）：大图解码前先显示网格/列表里已缓存的缩略图，不闪黑
  * @param lockedPager 是否锁定 pager 滚动（scale > 1 时 true）
  */
 @Composable
@@ -43,6 +44,7 @@ fun ZoomableImage(
     model: Any,
     contentDescription: String?,
     modifier: Modifier = Modifier,
+    placeholderMemoryCacheKey: String? = null,
     error: Painter? = null,
     onZoomStateChanged: (isZoomed: Boolean) -> Unit = {}
 ) {
@@ -151,6 +153,9 @@ fun ZoomableImage(
         AsyncImage(
             model = ImageRequest.Builder(context)
                 .data(model)
+                .apply {
+                    if (placeholderMemoryCacheKey != null) placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+                }
                 .build(),
             contentDescription = contentDescription,
             contentScale = ContentScale.Fit,

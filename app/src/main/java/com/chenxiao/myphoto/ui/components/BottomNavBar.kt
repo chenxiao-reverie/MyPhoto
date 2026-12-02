@@ -48,11 +48,12 @@ import com.chenxiao.myphoto.ui.theme.myPhoto
 fun BottomNavBar(
     currentRoute: String,
     trashCount: Int = 0,
+    modifier: Modifier = Modifier,
     onSelect: (route: String) -> Unit
 ) {
     val ink = myPhoto()
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(ink.surface)
     ) {

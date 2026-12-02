@@ -1,14 +1,30 @@
 package com.chenxiao.myphoto.ui.navigation
 
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
@@ -29,9 +45,16 @@ import com.chenxiao.myphoto.ui.template.TemplateScreen
 import com.chenxiao.myphoto.ui.trash.TrashScreen
 import com.chenxiao.myphoto.ui.theme.myPhoto
 
+/** 页面过渡 / 底栏显隐时长 */
+private const val TRANSITION_MS = 220
+
 /**
  * 根导航（UI 规格 §3）：底部 3 Tab 顶层 destination；
  * 详情页等二级页面从相册 Tab 入栈、无底栏（沉浸式）。
+ *
+ * 过渡模型（M3 真机回归）：新页淡入盖在旧页上、返回时顶层淡出露出下层，不做交叉淡入
+ * （默认 700ms 交叉淡入会把照片「透」在网格下面）；各页面在 destination 内部各自应用状态栏 / 底栏内边距，
+ * 不随 currentRoute 瞬变——否则返回的第一帧详情页会被挤压、底栏瞬现。
  */
 @Composable
 fun MyPhotoAppRoot() {
@@ -44,20 +67,35 @@ fun MyPhotoAppRoot() {
     val trashCount by appViewModel.trashCount.collectAsState()
 
     val showBottomBar = currentRoute in Routes.topLevel
+    val density = LocalDensity.current
+    var barHeightPx by remember { mutableIntStateOf(0) }
 
     Scaffold(
         containerColor = myPhoto().bg,
         bottomBar = {
-            if (showBottomBar) {
-                BottomNavBar(
-                    currentRoute = currentRoute ?: Routes.GALLERY,
-                    trashCount = trashCount
-                ) { route ->
-                    navController.navigate(route) {
-                        popUpTo(Routes.GALLERY) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
+            // 底栏隐藏时用同高 Spacer 占位 → innerPadding.bottom 恒定，页面切换时内容区不跳动；
+            // 显隐用 220ms 淡入淡出，与页面过渡同步（淡出完成后移除，不拦截详情页触摸）
+            Box(Modifier.fillMaxWidth()) {
+                if (!showBottomBar && barHeightPx > 0) {
+                    Spacer(Modifier.height(with(density) { barHeightPx.toDp() }))
+                }
+                AnimatedVisibility(
+                    visible = showBottomBar,
+                    enter = fadeIn(tween(TRANSITION_MS)),
+                    exit = fadeOut(tween(TRANSITION_MS))
+                ) {
+                    BottomNavBar(
+                        currentRoute = currentRoute ?: Routes.GALLERY,
+                        trashCount = trashCount,
+                        modifier = Modifier.onSizeChanged { barHeightPx = it.height },
+                        onSelect = { route ->
+                            navController.navigate(route) {
+                                popUpTo(Routes.GALLERY) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    )
                 }
             }
         }
@@ -65,31 +103,37 @@ fun MyPhotoAppRoot() {
         NavHost(
             navController = navController,
             startDestination = Routes.GALLERY,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    // 二级页面同样避开状态栏；仅详情页沉浸式全屏（自绘 statusBarsPadding 顶栏）
-                    top = if (currentRoute == Routes.DETAIL) 0.dp else innerPadding.calculateTopPadding(),
-                    bottom = if (showBottomBar) innerPadding.calculateBottomPadding() else 0.dp
-                )
+            modifier = Modifier.fillMaxSize(),
+            enterTransition = { fadeIn(tween(TRANSITION_MS)) },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { fadeOut(tween(TRANSITION_MS)) }
         ) {
             composable(Routes.GALLERY) {
-                GalleryScreen(
-                    onOpenDetail = { itemId -> navController.navigate(Routes.detail(itemId)) },
-                    onOpenFilterResult = { spec, title ->
-                        navController.navigate(Routes.filterResult(spec, title))
-                    },
-                    onOpenTemplates = { navController.navigate(Routes.TEMPLATES) }
-                )
+                PageInsets(innerPadding, withBottom = true) {
+                    GalleryScreen(
+                        onOpenDetail = { itemId -> navController.navigate(Routes.detail(itemId)) },
+                        onOpenFilterResult = { spec, title ->
+                            navController.navigate(Routes.filterResult(spec, title))
+                        },
+                        onOpenTemplates = { navController.navigate(Routes.TEMPLATES) }
+                    )
+                }
             }
-            composable(Routes.STATS) { StatsScreen() }
-            composable(Routes.TRASH) { TrashScreen() }
+            composable(Routes.STATS) {
+                PageInsets(innerPadding, withBottom = true) { StatsScreen() }
+            }
+            composable(Routes.TRASH) {
+                PageInsets(innerPadding, withBottom = true) { TrashScreen() }
+            }
             composable(Routes.TEMPLATES) {
-                TemplateScreen(
-                    onBack = { navController.popBackStack() },
-                    onEditTemplate = { id -> navController.navigate(Routes.templateEditor(id)) },
-                    onCreateTemplate = { navController.navigate(Routes.templateEditor(Routes.NEW_TEMPLATE_ID)) }
-                )
+                PageInsets(innerPadding, withBottom = false) {
+                    TemplateScreen(
+                        onBack = { navController.popBackStack() },
+                        onEditTemplate = { id -> navController.navigate(Routes.templateEditor(id)) },
+                        onCreateTemplate = { navController.navigate(Routes.templateEditor(Routes.NEW_TEMPLATE_ID)) }
+                    )
+                }
             }
             composable(
                 route = Routes.TEMPLATE_EDITOR,
@@ -97,7 +141,9 @@ fun MyPhotoAppRoot() {
                     navArgument(Routes.TEMPLATE_EDITOR_ARG_ID) { type = NavType.LongType }
                 )
             ) {
-                TemplateEditorScreen(onBack = { navController.popBackStack() })
+                PageInsets(innerPadding, withBottom = false) {
+                    TemplateEditorScreen(onBack = { navController.popBackStack() })
+                }
             }
             composable(
                 route = Routes.FILTER_RESULT,
@@ -106,10 +152,12 @@ fun MyPhotoAppRoot() {
                     navArgument(Routes.FILTER_ARG_TITLE) { type = NavType.StringType }
                 )
             ) {
-                FilterResultScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenDetail = { itemId -> navController.navigate(Routes.detail(itemId)) }
-                )
+                PageInsets(innerPadding, withBottom = false) {
+                    FilterResultScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenDetail = { itemId -> navController.navigate(Routes.detail(itemId)) }
+                    )
+                }
             }
             composable(
                 route = Routes.DETAIL,
@@ -117,6 +165,7 @@ fun MyPhotoAppRoot() {
                     navArgument(Routes.DETAIL_ARG_ITEM_ID) { type = NavType.LongType }
                 )
             ) { entry ->
+                // 沉浸式全屏：不应用任何 inset（详情页自绘 statusBarsPadding 顶栏）
                 val itemId = entry.arguments?.getLong(Routes.DETAIL_ARG_ITEM_ID) ?: 0L
                 DetailScreen(
                     itemId = itemId,
@@ -124,5 +173,25 @@ fun MyPhotoAppRoot() {
                 )
             }
         }
+    }
+}
+
+/**
+ * 非沉浸页面应用 Scaffold 内边距：状态栏；顶层页（有底栏）再加底栏高度。
+ * 放在各 destination 内部 → 过渡期间出入两页各用各的 inset，不会因 currentRoute 切换而整体跳动。
+ */
+@Composable
+private fun PageInsets(
+    padding: PaddingValues,
+    withBottom: Boolean,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = padding.calculateTopPadding())
+            .then(if (withBottom) Modifier.padding(bottom = padding.calculateBottomPadding()) else Modifier)
+    ) {
+        content()
     }
 }
