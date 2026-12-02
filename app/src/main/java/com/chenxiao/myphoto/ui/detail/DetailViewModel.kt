@@ -29,6 +29,7 @@ import javax.inject.Inject
 class DetailViewModel @Inject constructor(
     private val repository: MediaRepository,
     private val liveExtractor: LiveVideoExtractor,
+    private val exportJpg: com.chenxiao.myphoto.media.compress.ExportJpg,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -122,6 +123,13 @@ class DetailViewModel @Inject constructor(
 
     /** live 播放前置：按 offset/length 提取 MP4 到 cache（IO）；失败返回 null → 调用方停留在静帧 */
     suspend fun prepareLiveVideo(item: MediaItem): File? = liveExtractor.extract(item)
+
+    /** M6-T6：RAW 内嵌预览分辨率（供确认弹窗明示） */
+    fun rawPreviewSize(item: MediaItem): String? =
+        exportJpg.previewSize(item.path)?.let { (w, h) -> "${w}×${h}" }
+
+    /** M6-T6：RAW 导出 JPG（q90） */
+    suspend fun exportRawJpg(item: MediaItem, outFile: File) = exportJpg.export(item.path, outFile)
 
     private fun loadExif(itemId: Long) {
         exifJob?.cancel()

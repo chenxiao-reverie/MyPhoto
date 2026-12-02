@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -71,6 +74,11 @@ fun DetailScreen(
     val infoVisible by viewModel.infoSheetVisible.collectAsState()
     val exifState by viewModel.exif.collectAsState()
     val currentItemId by viewModel.currentItemId.collectAsState()
+    var menuOpen by remember { mutableStateOf(false) }
+    var rawExportTarget by remember { mutableStateOf<MediaItem?>(null) }
+    var compressTarget by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    val exportScope = rememberCoroutineScope()
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     val zoomedPages = remember { mutableStateMapOf<Int, Boolean>() }
     val anyZoomed = zoomedPages.values.any { it }
 
@@ -132,7 +140,43 @@ fun DetailScreen(
                 IconButton(onClick = viewModel::toggleInfoSheet) {
                     Icon(Icons.Outlined.Info, contentDescription = "信息", tint = Color.White)
                 }
-                // more_vert 菜单（压缩…/导出 JPG/打开方式）M6-T6 实装
+                // M6-T6：more_vert 菜单（RAW 导出 JPG / 普通项压缩）
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Outlined.MoreVert, contentDescription = "更多", tint = Color.White)
+                    }
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        containerColor = ink.surface
+                    ) {
+                        val current = window?.firstOrNull { it.id == currentItemId }
+                        if (current?.category == Categories.RAW) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "导出为 JPG…",
+                                        style = TypeTokens.body.copy(color = ink.textPrimary)
+                                    )
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    rawExportTarget = current
+                                }
+                            )
+                        } else if (current != null) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = {
+                                    Text("压缩…", style = TypeTokens.body.copy(color = ink.textPrimary))
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    compressTarget = listOf(current)
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -143,6 +187,40 @@ fun DetailScreen(
             ExifSheet(item = current, state = exifState, onDismiss = viewModel::dismissInfoSheet)
         }
     }
+
+    // ---- M6-T6 RAW 导出确认弹窗：明示内嵌预览分辨率（非全分辨率）----
+    rawExportTarget?.let { item ->
+        com.chenxiao.myphoto.ui.components.CompressConfirmDialog(
+            templates = emptyList(),
+            defaultMode = com.chenxiao.myphoto.data.settings.CompressOutputMode.SAVE_AS,
+            rawExport = true,
+            rawPreviewSize = viewModel.rawPreviewSize(item),
+            onConfirm = { mode, _, _ ->
+                val dir = File(item.path).parentFile ?: File("/sdcard/DCIM")
+                val out = File(dir, "${File(item.path).nameWithoutExtension}_export.jpg")
+                exportScope.launch {
+                    val r = viewModel.exportRawJpg(item, out)
+                    rawExportTarget = null
+                    snackbar.showSnackbar(
+                        if (r.success) "已导出 ${r.width}×${r.height} JPG 到 ${out.name}"
+                        else "导出失败：${r.error}"
+                    )
+                }
+            },
+            onDismiss = { rawExportTarget = null }
+        )
+    }
+    // ---- M6 普通项压缩：复用批量启动器 ----
+    if (compressTarget.isNotEmpty()) {
+        com.chenxiao.myphoto.ui.components.CompressLaunchDialog(
+            items = compressTarget,
+            onDismiss = { compressTarget = emptyList() }
+        )
+    }
+    com.chenxiao.myphoto.ui.components.MyPhotoSnackbarHost(
+        hostState = snackbar,
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 @Composable
