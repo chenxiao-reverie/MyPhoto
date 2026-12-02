@@ -59,9 +59,16 @@ interface MediaDao {
     @Query("SELECT id FROM media_items WHERE path = :path LIMIT 1")
     suspend fun findIdByPath(path: String): Long?
 
-    // ---- 回收站（M4 扩展操作方法）----
+    // ---- 回收站（M4-T1 恢复 / 彻底删除）----
     @Query("SELECT * FROM media_items WHERE trashed = 1 ORDER BY trashedAt DESC")
     fun observeTrashed(): Flow<List<MediaItem>>
+
+    @Query("SELECT * FROM media_items WHERE trashed = 1 ORDER BY trashedAt DESC")
+    suspend fun getTrashed(): List<MediaItem>
+
+    /** 彻底删除后删行（文件已 File.delete） */
+    @Query("DELETE FROM media_items WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>): Int
 
     // ---- 日期分组（P1 分组头计数）----
     @Query(

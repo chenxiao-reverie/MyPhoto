@@ -1,6 +1,7 @@
 # MyPhoto · AI 开发任务书
 
-> 版本：v1.0（2026-12-01）· 本文件是**面向 AI 编码代理的总入口文档**  
+> 版本：v1.1（2026-12-02）· 本文件是**面向 AI 编码代理的总入口文档**  
+> v1.1 变更：方案书升 v1.3 新增「元数据净化」功能 → 排期插入 M7（T1 段级裁剪 / T2 APP1 白名单重建 / T3 净化管线与入口 / T4 批量队列与验证），原打磨验收顺延为 M8  
 > 配套：《MyPhoto-需求确凿书与技术方案 v1.2》《MyPhoto-UI设计规格 v1.2》《MyPhoto-UI设计稿.html》  
 > 使用前提：本项目已通过需求确凿化收敛（8/8），需求冻结，进入分期执行阶段。
 
@@ -71,12 +72,13 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 里程碑        | 任务卡                                                                                         | 状态      |
 | ---------- | ------------------------------------------------------------------------------------------- | ------- |
 | M1 骨架      | T1 工程初始化 · T2 数据模型 · T3 权限流 · T4 扫描器 · T5 主页网格 · T6 基础查看                                    | 全部 DONE（真机验收 2026-12-01） |
-| M2 筛选+模板   | T1 筛选引擎 · T2 模板管理页 · T3 批量多选 · T4 主页胶囊                                                      | 全部 DONE（真机待用户验收） |
+| M2 筛选+模板   | T1 筛选引擎 · T2 模板管理页 · T3 批量多选 · T4 主页胶囊                                                      | 全部 DONE（真机验收 2026-12-01；遗留 RawQuery 悬空参数补丁待合入，见 §9.3） |
 | M3 格式+EXIF | T1 RAW 预览 spike · T2 live 识别 spike · T3 live 播放 · T4 视频 · T5 EXIF 面板                        | 全部 DONE（adb 真机冒烟 + 用户走查回归轮通过；手动走查余项见测试清单 v1.2） |
-| M4 回收站     | T1 回收站核心 · T2 保留期 Worker                                                                    | 全部 TODO |
+| M4 回收站     | T1 回收站核心 · T2 保留期 Worker                                                                    | T1 DONE（adb 真机全链路通过）· T2 DOING |
 | M5 统计中心    | T1 统计聚合 · T2 图表自绘 · T3 下钻与焦段筛选                                                              | 全部 TODO |
 | M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | 全部 TODO |
-| M7 打磨验收    | T1 性能调优 · T2 设置完整 · T3 AC 终验跑表                                                              | 全部 TODO |
+| M7 元数据净化 | T1 段级裁剪器 · T2 APP1 白名单重建 · T3 净化管线与入口 · T4 批量队列与验证                                   | 全部 TODO |
+| M8 打磨验收    | T1 性能调优 · T2 设置完整 · T3 AC 终验跑表                                                              | 全部 TODO |
 
 ## 6. 任务卡格式说明
 
@@ -150,11 +152,24 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 - **M6-T5 任务中心 P9**：进行中卡 + 结果列表（原大小→新大小→节省）+ 失败重试。DoD：与队列联动。
 - **M6-T6 RAW 导出 JPG**：嵌入预览 → q90 输出 + 弹窗明示分辨率。DoD：A7C ARW 导出成功且为 ~1616×1080。
 
-### M7 打磨验收
+### M7 元数据净化（v1.3 新增，方案书 §16.9）
 
-- **M7-T1 性能调优**：网格滚动帧率、筛选耗时、聚合耗时、压缩队列并发=1 落实。
-- **M7-T2 设置页完整**：扫描目录/白名单/重扫、压缩组、保留期、恢复默认、关于。
-- **M7-T3 AC 终验跑表**：逐条执行 §6 AC1–AC12，结果写入台账（§9.4），全过 = 一期验收完成。
+- **M7-T1 JpegSegmentRewriter 段级裁剪器**：marker 流扫描（复用 M3 JPEG 结构扫描经验）→ 按保留清单重组字节（保留 SOI/APP0/APP2 ICC/DQT/SOF/DHT/SOS+像素/EOI，去除其余 APP 段与 COM）；PNG chunk 与 WebP RIFF 裁剪同步实现。
+  - DoD：合成污染样本（APP1 XMP/APP11 JUMBF/APP13 IPTC/COM/缩略图）净化后，metadata-extractor 重读断言非白名单目录全部消失、像素段与原文件逐字节一致；畸形段（假 EOI、非法长度）不崩溃不产坏文件。
+- **M7-T2 ExifRebuilder APP1 白名单重建**：读白名单字段（Make/Model/Lens/时间/曝光/ISO/焦距/白平衡/闪光/EV/Orientation/分辨率/ColorSpace）→ 按规范重建 TIFF APP1（小端、IFD0→ExifIFD 链，GPS/IFD1 按开关，恒去 MakerNotes/Software 等）→ 回写重算长度。
+  - DoD：重建产物 AndroidX + metadata-extractor 双读字段一致；Orientation 保留（横图不横置）；无 GPS/缩略图残留；单测覆盖字段往返。
+- **M7-T3 SanitizePipeline 净化管线与入口**：格式分派（JPEG/PNG/WebP；RAW/HEIC 明示「暂不支持」）→ live 分支（保留 GCamera XMP APP1 与尾部 MP4）→ SanitizeVerifier 双重重读验证（失败保原文件）→ MetadataSanitizeDialog（检测摘要卡 + GPS/缩略图开关 + 输出三态复用 §16.8）→ 详情页 more + 批量栏溢出入口。
+  - DoD：AC13 全链路（污染样本净化断言 + live 样本净化后仍可播 + 三态行为同 AC11 + 像素零改动）。
+- **M7-T4 批量队列与任务中心**：CompressWorker 增 SANITIZE 任务类型（串行队列 + 通知）；任务中心结果行「已移除 XMP/IPTC/MakerNotes/…（−38KB）」。
+  - DoD：批量净化 20+ 文件后台完成、UI 不阻塞、失败行可重试。
+
+### M8 打磨验收（原 M7 顺延）
+
+- **M8-T1 性能调优**：网格滚动帧率、筛选耗时、聚合耗时、压缩/净化队列并发=1 落实。
+- **M8-T2 设置页完整**：扫描目录/白名单/重扫、压缩组、净化开关默认值、保留期、恢复默认、关于。
+- **M8-T3 AC 终验跑表**：逐条执行 §6 AC1–AC13，结果写入台账（§9.4），全过 = 一期验收完成。
+
+> **v1.1 排期变更记录**（2026-12-02）：方案书升 v1.3 新增「元数据净化」→ 原 M7 打磨验收顺延为 M8；§6 验收标准扩至 AC13（方案书为准）。
 
 ## 8. Spike 与风险触发点（提前做，别等到集成期）
 
@@ -186,6 +201,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M3-T3              | DONE  | 2026-12-02 | M3-T3  | live 播放：`LiveVideoExtractor`（按 offset 切 MP4，级 4 结果按 `Mp4Boxes` 裁尾）→ cache/live_video/<sha1>.mp4 → ExoPlayer；详情页 LIVE 徽标 + 播放钮（播放中变 ✕，播完回静帧）。**真机通过**：MVIMG_20261005_154116 播放/回静帧正常，缓存 2506924 字节 = Item:Length |
 | M3-T4              | DONE  | 2026-12-02 | M3-T4  | 视频：ExoPlayer + `PagerFriendlyPlayerView`（横向拖动交给 Pager）+ 控制器；扫描器把 `METADATA_KEY_VIDEO_ROTATION` 90/270 的宽高对调入索引；P3 行显示「MP4 · 时长 · 分辨率」。**真机通过**（手机无在库视频，临时推入动态照片 MP4 验证后已删除）：自动播放、翻页、竖屏 1008×1344 正确 |
 | M3-T5              | DONE  | 2026-12-02 | M3-T5  | EXIF 面板：`ExifReader` 全量读取（ExifInterface，支持 JPEG/RAW）+ `ExifSheet` 分组展示（机型/镜头/焦距(等效)/光圈/快门/ISO/EV/白平衡/闪光灯/时间 + 文件信息 + 位置默认折叠 D12 + 无 EXIF 降级 + 路径长按复制）。**真机通过**：小米 JPG 与 A7C ARW 参数均正确显示 |
+| M4-T1              | DONE  | 2026-12-02 | M4-T1  | 回收站核心：`TrashRepository` 补 restore（rename 回原路径，占用加「(恢复)」）/ deleteForever（File.delete + 删行）/ emptyTrash，移入时建 `.nomedia`（系统媒体库不索引，R4），移入/恢复后 `MediaScannerConnection.scanFile` 同步系统媒体库；P7 `TrashScreen` + `TrashViewModel`：顶栏溢出「彻底清空」（二次确认）、列表行（56dp 缩略图 + 原文件名 + 「原目录末段 · 删除日期」+ 行尾 恢复/彻底删除 图标钮，彻底删除二次确认）、长按多选 → BatchActionBar「恢复」「彻底删除」、空态。单测 +8（恢复/冲突(恢复)后缀不覆盖/失败不中断/彻底删除不碰活跃行/清空）=121/121。**真机（自制样本 Pictures/MyPhotoM4 4 张，未动任何既有照片）**：单项移入→P7 行→恢复回原位（mtime 保留）✓；3 项移入→长按全选→批量恢复 ✓；单项彻底删除弹窗→删除 ✓；溢出「彻底清空」弹窗→清空 ✓；DCIM/Pictures 文件数 4165→4163 仅少 2 个自制样本 |
 
 **M1 真机验收：2026-12-01 完成，T-01~T-29 全项通过（测试清单 v1.1，含 T-07 三路替代核对）。**
 **M2 真机验收：2026-12-01 完成（测试清单 v1.0 走查 + adb 驱动抽查）。遗留 1 项崩溃类问题已定位待合入修复，见 §9.3 RawQuery 悬空参数。**
@@ -229,7 +245,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-01 | M1-T6（测试项 T-23） | 详情页左右滑翻到「最早/最晚 2 张」而非相邻：getNewerNeighbors/getOlderNeighbors 分别用 DESC/ASC 取了极端值 → 改为 ASC/DESC 取最靠近 current 的紧邻项 | 已解决 |
 | 2026-12-01 | M2-T2 | `companion object` 常量不能跨文件 `import Foo.BAR`（需 `Foo.Companion.BAR`）→ 页面直接引用 `TemplateViewModel.TAB_SIZE`；`Modifier.longPressDraggableHandle()` 只能在 `ReorderableItem` 内容 lambda（ReorderableCollectionItemScope）内调用 | 已解决 |
 | 2026-12-01 | M2-T2/T3 | 拖拽排序落库策略：`onMove` 同步改本地顺序（库要求 onMove 返回前列表已更新，否则拖拽项闪烁），排序请求经无界 Channel 串行落库；落库期间（pending>0）不应用 Room 回流，避免拖拽中列表回跳 | 已解决 |
-| 2026-12-01 | M2-T3 | 任务卡「移入回收站」在 M2 需可操作，而回收站核心归 M4-T1 → 先落 `TrashRepository.moveToTrash` 最小链路（同卷 rename + DB 标记），M4-T1 在其上补恢复/彻底删除/列表/保留期。**M4 完成前移入回收站的文件仅能从文件管理器（Android/media/com.chenxiao.myphoto/trash/）手动取回，真机验收多选时请勿选重要文件** | 观察中（M4-T1 收口） |
+| 2026-12-01 | M2-T3 | 任务卡「移入回收站」在 M2 需可操作，而回收站核心归 M4-T1 → 先落 `TrashRepository.moveToTrash` 最小链路（同卷 rename + DB 标记），M4-T1 在其上补恢复/彻底删除/列表/保留期。**M4 完成前移入回收站的文件仅能从文件管理器（Android/media/com.chenxiao.myphoto/trash/）手动取回，真机验收多选时请勿选重要文件** | 已解决（2026-12-02 M4-T1 收口：恢复/彻底删除/清空/P7 列表落地，真机全链路通过） |
 | 2026-12-01 | M2-T4 | 方案书 §16.4 要求主页胶囊行显示两组 pinned 模板（前缀图标区分），但压缩模板在 M6 前无动作入口 → 本期仅显示大小筛选组 pinned，压缩组胶囊在 M6-T3（压缩动作可用）接入；未改文档，待用户裁决是否接受此分期 | 待裁决 |
 | 2026-12-01 | M2-T1（真机回归） | P2「全部 >35MB」结果仍为全部：操作符下拉把「大于」映射为 `sizeOp=null`（= 未启用自定义大小的哨兵值），输入数值后条件被构建器跳过 → 下拉改为 GE/LE/BETWEEN 三值；输入数值时若未显式选操作符自动置 GE。已补 `FilterRepositoryExecTest`（RawQuery 真执行）与 `FilterResultRouteArgsTest`（导航参数往返）证明数据层与解码链路正确 | 已解决（待用户复测） |
 | 2026-12-01 | M2-T1（真机回归） | 结果页可能先闪一屏「全部文件」：P3 VM 在模板规则尚未读出（null）时就构建了无模板条件的 Pager → 改为规则读出后再构建 Pager（loaded 标记），空态判定加 rulesReady 前置 | 已解决（待用户复测） |
@@ -252,6 +268,11 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-02 | M3-T1（DoD） | DoD 要求「小米 DNG」验证，首轮手机无 DNG 样本 → 用户补拍专业模式 DNG 2 个（`DCIM/Camera/Raw/`）后 `RawSamplesSpikeTest` 2/2：4096×3072、offset 7030916 / 7540936、viaFallback=false、Orientation=6 注入；真机网格/详情竖向正确。DNG 的 EXIF 只含 Make/Model（小米 DNG 不写标准拍摄参数，macOS ImageIO 读数一致）→ 面板焦距等显示「—」属数据事实 | 已解决（真机验证） |
 | 2026-12-02 | M3-T5（用户走查） | EXIF 面板全展开态点「位置信息（点击展开）」后整张面板弹回半屏、可见区变成拍摄参数，需再上滑才能看到坐标。录屏复现：点击后下一帧面板顶边落到 y=1600（屏高一半）。根因：M3 1.3.1 `ModalBottomSheet` 在内容高度变化时重算锚点并重新 show()，`skipPartiallyExpanded=false` 给了它可回落的半展开锚 → 改为 `skipPartiallyExpanded = true`（信息面板只需全展开）；录屏验证面板底部对齐、向上长高两行、坐标原地出现 | 已解决（真机录屏验证） |
 | 2026-12-02 | 导航（用户走查） | 详情页返回相册过渡不自然，录屏（50ms/帧）拆成两段：① NavHost 默认 700ms 交叉淡入，照片一直「透」在网格下到 2.2s 才干净；② NavHost 的 inset padding 随 `currentRoute` 瞬变——返回第一帧详情页被状态栏+底栏高度挤压（照片上移约 165px）、底栏瞬现。修法：NavHost 改为「新页淡入盖在旧页上 / 返回时顶层淡出露出下层」220ms、无交叉淡入；inset 移入各 destination（顶层页含底栏高度），底栏隐藏时用同高 Spacer 占位保证 `innerPadding` 恒定、显隐 220ms 淡入淡出；详情页大图以缩略图内存缓存为占位（`memoryCacheKey` / `placeholderMemoryCacheKey`），打开不再闪黑。录屏验证照片、视频（杜比视界 `c2.qti.dv.decoder`）两种返回均无挤压、无透底；模板页顶栏 / Tab 切换 inset 回归正常 | 已解决（真机录屏验证） |
+| 2026-12-02 | M4-T1 | 回收站目录 `Android/media/<pkg>/trash/` 在 Android 10+ 会被系统 MediaStore 当作应用共享媒体目录索引，与 R4「系统相册不可见」冲突 → 建目录时写入 `.nomedia`（真机验证：移入后系统媒体库无该文件）；移入/恢复后调用 `MediaScannerConnection.scanFile` 让系统媒体库清掉陈旧条目 / 重新收录恢复文件（失败不影响主流程）。未改方案书路径口径 | 已解决（真机验证） |
+| 2026-12-02 | M4-T1 | R7（SD 卡跨卷）：`moveToTrash`/`restore` 仍用 `ATOMIC_MOVE` 同卷 rename，SD 卡文件会以单项失败（原因进 Snackbar）而不进入回收站；方案书「SD 卡文件走系统删除确认」的系统删除流程本期未实现（小米 15 Ultra 无 SD 卡，无法验证），待有 SD 卡设备时在 M8 打磨补 | 观察中（不阻塞） |
+| 2026-12-02 | M4-T1（真机约束） | 用户要求测试不得删除 11/30 及之前的照片 → 真机验证全部用自制样本（`/tmp/raw_preview_check.jpg` 复制 4 份推到 `Pictures/MyPhotoM4/`，无 EXIF、日期为今天），验证后清理；DCIM/Pictures 文件数核对 4165→4163 仅少 2 个自制样本 | 已解决 |
+| 2026-12-02 | M4-T1（MediaStore 巡检） | M2 期间（无 scanFile）移入回收站的 3 张 12/1 截图在系统 MediaStore 留有 3 条陈旧行（id 2427–2429，`_data` 指向 trash 目录、文件已不存在；用户已手动取回原图，相册网格正常显示）。M4-T1 起 `scanFile` 已避免新增陈旧行；既有 3 条可用 `content delete` 清理，不影响本 APP，**是否清理待用户决定** | 待裁决 |
+| 2026-12-02 | M4-T1（风险） | 方案书 §16.5 回收站目录位于 `Android/media/<pkg>/trash/`：**卸载应用时系统会连带删除该目录（含回收站内文件）**——本次换机卸载 0.3.0-M2 后目录已不存在即为例证。属方案书既定路径的已知代价（R4 之外的补充），APP 内无法规避；建议测试清单写明「卸载前先清空或取回回收站文件」。未改方案书，待用户裁决是否在二期改用非应用专属目录 | 待裁决 |
 
 ### 9.4 AC 验收记录（M7-T3 填写）
 
