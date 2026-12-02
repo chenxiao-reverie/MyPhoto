@@ -283,10 +283,13 @@ class MediaScanner @Inject constructor(
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(file.absolutePath)
-            val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
-            val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val rawW = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val rawH = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
             val d = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-            VideoMeta(w, h, d)
+            // 旋转 90°/270° 的竖拍视频：索引存显示尺寸（宽高对调），与缩略图/ExoPlayer 展示一致（M3-T4）
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val swap = rotation == 90 || rotation == 270 || rotation == -90 || rotation == -270
+            VideoMeta(if (swap) rawH else rawW, if (swap) rawW else rawH, d)
         } catch (_: Exception) {
             null
         } finally {
