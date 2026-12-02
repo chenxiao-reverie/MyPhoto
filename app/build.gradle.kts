@@ -16,7 +16,7 @@ android {
         minSdk = 33
         targetSdk = 35
         versionCode = 1
-        versionName = "0.6.0-M6"
+        versionName = "0.7.0-M7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -111,6 +111,9 @@ dependencies {
 
     // EXIF
     implementation(libs.androidx.exifinterface)
+
+    // M7 元数据净化：metadata-extractor（AC13 双重重读验证 + 段枚举/检测摘要）
+    implementation(libs.metadata.extractor)
 
     // Serialization（模板 rulesJson）
     implementation(libs.kotlinx.serialization.json)

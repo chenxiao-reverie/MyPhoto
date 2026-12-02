@@ -349,7 +349,8 @@ data class CompressTemplate(
 - 模板管理页两组（D18）+ 双组长按拖拽排序（sh.calvin.reorderable，D19）+ 内置 seed 恢复默认；主页胶囊行 = pinned 模板按 sortIndex（≤2 击北极星）。
 
 ### 16.5 自建回收站
-- `Android/media/<包名>/trash/` 同卷 rename 原子；恢复原路径（占用加后缀）；30 天保留可配（7/30/90/永久）+ 到期通知；已知代价：进站文件系统相册不可见。
+- `/storage/emulated/0/MyPhoto/.trash/` 同卷 rename 原子；恢复原路径（占用加后缀）；30 天保留可配（7/30/90/永久）+ 到期通知；已知代价：进站文件系统相册不可见。
+- **目录迁移（M7 附带项，2026-12-02 裁决）**：v0.6.0 及之前为 `Android/media/<包名>/trash/`（卸载即删）；v0.7.0 起迁到 `/storage/emulated/0/MyPhoto/.trash/`（含 `.nomedia`），卸载应用不丢文件。首次启动检测旧目录存在 → 逐文件 rename 到新目录（同名冲突加时间戳后缀，绝不覆盖）并更新 DB 行 path/parentDir；迁移结果记日志。
 
 ### 16.6 视频支持
 - Media3 ExoPlayer + PagerFriendlyPlayerView；Retriever 缩略图/时长/旋转宽高对调入索引；大小筛选对 VIDEO 生效。
