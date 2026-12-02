@@ -14,5 +14,9 @@
         <activity
             android:name="com.chenxiao.myphoto.spike.QueueSpikeActivity"
             android:exported="true" />
+        <!-- M7-T3 AC13 真机验证 spike：adb 显式启动跑净化管线全链路 -->
+        <activity
+            android:name="com.chenxiao.myphoto.spike.SanitizeSpikeActivity"
+            android:exported="true" />
     </application>
 </manifest>
