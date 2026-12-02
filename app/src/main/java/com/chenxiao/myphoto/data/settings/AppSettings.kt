@@ -34,11 +34,41 @@ interface AppSettings {
 
     fun setLastExpiringNoticeAt(now: Long)
 
+    // ---- M6-T2 压缩输出方式（D14，三态）----
+    /** 默认输出方式：ASK=每次询问 / OVERWRITE=覆盖原图（原图进回收站）/ SAVE_AS=另存副本 */
+    val compressOutputMode: Flow<CompressOutputMode>
+    fun compressOutputModeSync(): CompressOutputMode
+    suspend fun setCompressOutputMode(mode: CompressOutputMode)
+
+    /** 另存位置：SUFFIX=原目录加 _compressed 后缀 / UNIFIED=统一目录 */
+    val compressSaveLocation: Flow<CompressSaveLocation>
+    fun compressSaveLocationSync(): CompressSaveLocation
+    suspend fun setCompressSaveLocation(location: CompressSaveLocation)
+
     companion object {
         const val DEFAULT_DAYS = 30
         val OPTIONS: List<Int?> = listOf(7, 30, 90, null)
 
         fun label(days: Int?): String = if (days == null) "永久" else "$days 天"
+    }
+}
+
+/** D14 输出方式三态（落库字符串） */
+enum class CompressOutputMode(val store: String, val label: String) {
+    ASK("ASK", "每次询问"), OVERWRITE("OVERWRITE", "覆盖原图"), SAVE_AS("SAVE_AS", "另存副本");
+
+    companion object {
+        fun from(store: String?): CompressOutputMode =
+            entries.firstOrNull { it.store == store } ?: ASK
+    }
+}
+
+enum class CompressSaveLocation(val store: String, val label: String) {
+    SUFFIX("SUFFIX", "原目录加 _compressed 后缀"), UNIFIED("UNIFIED", "统一目录");
+
+    companion object {
+        fun from(store: String?): CompressSaveLocation =
+            entries.firstOrNull { it.store == store } ?: SUFFIX
     }
 }
 
@@ -78,6 +108,38 @@ class SharedPrefsAppSettings @Inject constructor(
         prefs.edit().putLong(KEY_LAST_NOTICE, now).apply()
     }
 
+    override val compressOutputMode: Flow<CompressOutputMode> = callbackFlow {
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_COMPRESS_MODE) trySend(CompressOutputMode.from(prefs.getString(key, null)))
+        }
+        prefs.registerOnSharedPreferenceChangeListener(l)
+        trySend(CompressOutputMode.from(prefs.getString(KEY_COMPRESS_MODE, null)))
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(l) }
+    }
+
+    override fun compressOutputModeSync(): CompressOutputMode =
+        CompressOutputMode.from(prefs.getString(KEY_COMPRESS_MODE, null))
+
+    override suspend fun setCompressOutputMode(mode: CompressOutputMode) {
+        prefs.edit().putString(KEY_COMPRESS_MODE, mode.store).apply()
+    }
+
+    override val compressSaveLocation: Flow<CompressSaveLocation> = callbackFlow {
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_COMPRESS_SAVE_LOC) trySend(CompressSaveLocation.from(prefs.getString(key, null)))
+        }
+        prefs.registerOnSharedPreferenceChangeListener(l)
+        trySend(CompressSaveLocation.from(prefs.getString(KEY_COMPRESS_SAVE_LOC, null)))
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(l) }
+    }
+
+    override fun compressSaveLocationSync(): CompressSaveLocation =
+        CompressSaveLocation.from(prefs.getString(KEY_COMPRESS_SAVE_LOC, null))
+
+    override suspend fun setCompressSaveLocation(location: CompressSaveLocation) {
+        prefs.edit().putString(KEY_COMPRESS_SAVE_LOC, location.store).apply()
+    }
+
     private fun readRetention(): Int? {
         if (!prefs.contains(KEY_RETENTION)) return AppSettings.DEFAULT_DAYS
         val v = prefs.getInt(KEY_RETENTION, FOREVER)
@@ -88,6 +150,8 @@ class SharedPrefsAppSettings @Inject constructor(
         const val KEY_RETENTION = "trash_retention_days"
         const val KEY_NOTIF_PROMPTED = "trash_notification_prompted"
         const val KEY_LAST_NOTICE = "trash_last_expiring_notice_at"
+        const val KEY_COMPRESS_MODE = "compress_output_mode"
+        const val KEY_COMPRESS_SAVE_LOC = "compress_save_location"
         const val FOREVER = -1
     }
 }

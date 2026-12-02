@@ -116,7 +116,8 @@ fun MyPhotoAppRoot() {
                         onOpenFilterResult = { spec, title ->
                             navController.navigate(Routes.filterResult(spec, title))
                         },
-                        onOpenTemplates = { navController.navigate(Routes.TEMPLATES) }
+                        onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
+                        onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                     )
                 }
             }
@@ -131,6 +132,13 @@ fun MyPhotoAppRoot() {
             }
             composable(Routes.TRASH) {
                 PageInsets(innerPadding, withBottom = true) { TrashScreen() }
+            }
+            composable(Routes.SETTINGS) {
+                PageInsets(innerPadding, withBottom = false) {
+                    com.chenxiao.myphoto.ui.settings.SettingsScreen(
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             }
             composable(Routes.TEMPLATES) {
                 PageInsets(innerPadding, withBottom = false) {

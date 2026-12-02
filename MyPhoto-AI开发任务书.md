@@ -76,7 +76,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M3 格式+EXIF | T1 RAW 预览 spike · T2 live 识别 spike · T3 live 播放 · T4 视频 · T5 EXIF 面板                        | 全部 DONE（adb 真机冒烟 + 用户走查回归轮通过；手动走查余项见测试清单 v1.2） |
 | M4 回收站     | T1 回收站核心 · T2 保留期 Worker                                                                    | 全部 DONE（adb 真机全链路通过，含保留期「改短可观察删除通知」DoD） |
 | M5 统计中心    | T1 统计聚合 · T2 图表自绘 · T3 下钻与焦段筛选                                                              | 全部 DONE（单测 142/142 + adb 真机走查通过） |
-| M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | T0/T1 DONE（T2~T6 TODO） |
+| M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | T0/T1/T2 DONE（T3~T6 TODO） |
 | M7 元数据净化 | T1 段级裁剪器 · T2 APP1 白名单重建 · T3 净化管线与入口 · T4 批量队列与验证                                   | 全部 TODO |
 | M8 打磨验收    | T1 性能调优 · T2 设置完整 · T3 AC 终验跑表                                                              | 全部 TODO |
 
@@ -210,6 +210,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M5-T3              | DONE  | 2026-12-02 | M5-T3  | 下钻：P6 类别/文件夹行、柱、环段/图例 → `Routes.filterResult(FilterSpec, title)` → P3；`FilterSpec` 新增 `categories/parentDirs/cameraRefs`（@Serializable，导航往返单测覆盖），`FilterQueryBuilder` 增加对应组内 OR 条件并让 UNKNOWN 覆盖 `focalBand IS NULL/''/'UNKNOWN'`；P2 焦段 6 档 chips 保持规格，仅 UNKNOWN 下钻激活时补一个可移除「未知」chip。`StatsDrillDownTest` 6 项（真执行 + 占位符≡参数数 + 序列化往返）+ 路由往返 1 项；全量 142/142。**真机通过**：RAW 类别 4 项、宝贵时光文件夹 1,639 项、长焦 466 项、未知 497 项、SONY 526 项、其他 9 项逐条与 sqlite 核对一致；P2 广角 chip 724 项一致；测试清单 v1.1 T-07/T-09/T-13~T-16/T-19 |
 | M6-T0              | DONE  | 2026-12-02 | M6-T0  | **Gate 通过**：引入 `media3-transformer 1.5.1`（白名单内 D15），建 debug-only `TransformerSpikeActivity`（adb 广播式启动，输出写 app 内部 cache，观测 TAG=TransformerSpike）。小米 15 Ultra 真机：标准 H.264 源 3.30MB → H.264 输出 6.88MB，`onCompleted` 成功、elapsed≈4.8s → **硬件转码可用性 A10 验证通过，继续 M6 后续卡**。诊断记录：① 杜比视界源（`video/dolby-vision` 4K/60，48MB）报 `7001 Muxer error`（Transformer 对 DV profile 支持有限，正式管线需前置识别并跳过/降级）；② 首轮输出写 `/sdcard/Android/data/<pkg>/files` 失败（外部 app 专属目录不可写），改内部 cache 后正常。未记 BLOCKED（非 Transformer 本身不可用），未换库（D15 保持 Media3 Transformer） |
 | M6-T1              | DONE  | 2026-12-02 | M6-T1  | 图片管线：`QualityIterations` 纯算法（inSampleSize 2 的幂、SCALE/CROP 几何、q≥40≤6 轮折半迭代且末轮触底）+ `ImageCompressor`（Bitmap 降采样→方向矩阵→缩放→逐轮真编码逼近 targetSizeKb→ExifInterface 方向回写 NORMAL）；单测 9 项（`QualityIterationsTest`），全量 151/151。真机 AC11 图片部分待 T2 接入口后一并验收 |
+| M6-T2              | DONE  | 2026-12-02 | M6-T2  | 输出方式三态（D14）：`AppSettings` 扩 `compressOutputMode`（ASK/OVERWRITE/SAVE_AS）+ `compressSaveLocation`（SUFFIX/UNIFIED）SharedPreferences 持久化（零新依赖，DataStore 不在白名单）；`CompressConfirmDialog`（三态单选 + 记住勾选 + pinned 模板 chips + 覆盖模式 danger 提示 + RAW 导出分辨率明示）；`CompressOutputPolicy`（另存后缀/统一目录、覆盖模式原图经 `TrashRepository.moveToTrash` 进回收站可逆）；P8 设置页最小版（压缩输出方式/另存位置/保留期，完整组归 M8-T2）+ Gallery 设置入口接线。单测 4 项（`CompressOutputSettingsTest`），全量 155/155 |
 
 **M1 真机验收：2026-12-01 完成，T-01~T-29 全项通过（测试清单 v1.1，含 T-07 三路替代核对）。**
 **M2 真机验收：2026-12-01 完成（测试清单 v1.0 走查 + adb 驱动抽查）。遗留 1 项崩溃类问题已定位待合入修复，见 §9.3 RawQuery 悬空参数。**

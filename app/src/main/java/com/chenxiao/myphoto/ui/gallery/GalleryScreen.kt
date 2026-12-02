@@ -84,6 +84,7 @@ fun GalleryScreen(
     onOpenDetail: (Long) -> Unit,
     onOpenFilterResult: (spec: com.chenxiao.myphoto.data.filter.FilterSpec, title: String) -> Unit,
     onOpenTemplates: () -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: GalleryViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
     val ink = myPhoto()
@@ -122,7 +123,8 @@ fun GalleryScreen(
             val filterActive by viewModel.filterActive.collectAsState()
             GalleryTopBar(
                 filterActive = filterActive,
-                onOpenFilter = { showFilterSheet = true }
+                onOpenFilter = { showFilterSheet = true },
+                onOpenSettings = onOpenSettings
             )
             // ---- 状态条区（扫描中显示，完成后消失）----
             if (scanState is ScanUiState.Running) {
@@ -298,7 +300,7 @@ private fun TemplateCapsuleRow(
 // ---- 顶栏：左 t.pageTitle「相册」；右 tune（激活时 accent + 顶部 4dp 圆点）/ settings（M7）----
 
 @Composable
-private fun GalleryTopBar(filterActive: Boolean, onOpenFilter: () -> Unit) {
+private fun GalleryTopBar(filterActive: Boolean, onOpenFilter: () -> Unit, onOpenSettings: () -> Unit) {
     val ink = myPhoto()
     Row(
         modifier = Modifier
@@ -332,7 +334,7 @@ private fun GalleryTopBar(filterActive: Boolean, onOpenFilter: () -> Unit) {
                 )
             }
         }
-        IconButton(onClick = { /* M7-T2 设置页 */ }) {
+        IconButton(onClick = onOpenSettings) {
             Icon(Icons.Outlined.Settings, contentDescription = "设置", tint = ink.textSecondary)
         }
     }
