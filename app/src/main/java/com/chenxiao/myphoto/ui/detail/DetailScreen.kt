@@ -1,15 +1,7 @@
 package com.chenxiao.myphoto.ui.detail
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,52 +9,56 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import com.chenxiao.myphoto.data.db.Categories
 import com.chenxiao.myphoto.data.db.MediaItem
-import com.chenxiao.myphoto.ui.common.Format
-import com.chenxiao.myphoto.ui.gallery.formatDuration
+import com.chenxiao.myphoto.ui.components.mediaCoilModel
 import com.chenxiao.myphoto.ui.theme.ShapeTokens
-import com.chenxiao.myphoto.ui.theme.SpacingTokens
 import com.chenxiao.myphoto.ui.theme.TypeTokens
 import com.chenxiao.myphoto.ui.theme.myPhoto
-import kotlinx.coroutines.launch
+import java.io.File
 
 /**
- * P5 详情页（M1-T6 基础查看版）：
+ * P5 详情页：
  * 沉浸 immersiveBg 纯黑 + 图片 fit 居中 + 手势（双击 2x / 双指 1–5x 回弹 / 缩放拖动）
- * + 左右滑 Paging（未缩放时）；JPEG/PNG/GIF 动图/WEBP/HEIC 正常显示（Coil）。
- * live 播放（M3-T3）/ 视频 ExoPlayer（M3-T4）/ 完整 EXIF 面板（M3-T5）/ more 菜单（M6）后续实装。
+ * + 左右滑 Paging（未缩放时）；JPEG/PNG/GIF/WEBP/HEIC（Coil）、RAW 内嵌预览（M3-T1）。
+ * - live 图（M3-T3）：LIVE 徽标常显 + play_circle 半透明按钮 → 圆角卡片内 ExoPlayer 自动播放，播放中按钮变 close；
+ * - 视频（M3-T4）：ExoPlayer + 控制器（底部进度条 + 时长），当前页自动播放，翻走/退后台暂停；
+ * - EXIF 面板（M3-T5）：顶栏 info → [ExifSheet]；more_vert 菜单（M6）后续实装。
  */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(UnstableApi::class)
 @Composable
 fun DetailScreen(
     itemId: Long,
@@ -72,6 +68,8 @@ fun DetailScreen(
     val ink = myPhoto()
     val window by viewModel.window.collectAsState()
     val infoVisible by viewModel.infoSheetVisible.collectAsState()
+    val exifState by viewModel.exif.collectAsState()
+    val currentItemId by viewModel.currentItemId.collectAsState()
     val zoomedPages = remember { mutableStateMapOf<Int, Boolean>() }
     val anyZoomed = zoomedPages.values.any { it }
 
@@ -86,7 +84,7 @@ fun DetailScreen(
                 initialPage = w.indexOfFirst { it.id == itemId }.takeIf { it >= 0 } ?: 0
             ) { w.size }
 
-            // 页面落定：更新当前项 + 接近尽头时向更旧方向扩展窗口
+            // 页面落定：更新当前项（+ 面板打开时刷新 EXIF）+ 接近尽头时向更旧方向扩展窗口
             LaunchedEffect(pagerState) {
                 snapshotFlow { pagerState.settledPage }.collect { page ->
                     viewModel.onPageSettled(page)
@@ -99,8 +97,11 @@ fun DetailScreen(
                 modifier = Modifier.fillMaxSize()
             ) { page ->
                 val item = w.getOrNull(page) ?: return@HorizontalPager
+                val isActive = pagerState.settledPage == page && !pagerState.isScrollInProgress
                 DetailPageContent(
                     item = item,
+                    isActive = isActive,
+                    viewModel = viewModel,
                     onZoomStateChanged = { zoomedPages[page] = it }
                 )
             }
@@ -136,10 +137,9 @@ fun DetailScreen(
     }
 
     if (infoVisible) {
-        val w = window
-        val current = w?.firstOrNull { it.id == viewModel.currentItemId.value }
+        val current = window?.firstOrNull { it.id == currentItemId }
         if (current != null) {
-            FileInfoSheet(item = current, onDismiss = viewModel::dismissInfoSheet)
+            ExifSheet(item = current, state = exifState, onDismiss = viewModel::dismissInfoSheet)
         }
     }
 }
@@ -147,140 +147,143 @@ fun DetailScreen(
 @Composable
 private fun DetailPageContent(
     item: MediaItem,
+    isActive: Boolean,
+    viewModel: DetailViewModel,
     onZoomStateChanged: (Boolean) -> Unit
 ) {
+    val ink = myPhoto()
+    var livePlaying by remember(item.id) { mutableStateOf(false) }
+
     Box(modifier = Modifier.fillMaxSize()) {
-        ZoomableImage(
-            path = item.path,
-            contentDescription = item.fileName,
-            isVideo = item.category == Categories.VIDEO,
-            onZoomStateChanged = onZoomStateChanged
-        )
-        // LIVE 徽标常显（M3-T3 接播放；M1 静帧 + 徽标）
+        when {
+            item.category == Categories.VIDEO -> VideoPage(item = item, isActive = isActive)
+
+            livePlaying && item.isLive -> LivePlaybackCard(
+                item = item,
+                isActive = isActive,
+                viewModel = viewModel,
+                onFinished = { livePlaying = false },
+                modifier = Modifier.fillMaxSize()
+            )
+
+            else -> {
+                // RAW 预览提取失败 → 占位图标（UI 规格 §6）
+                val rawPlaceholder = if (item.category == Categories.RAW) {
+                    rememberVectorPainter(Icons.Outlined.Image)
+                } else null
+                ZoomableImage(
+                    model = mediaCoilModel(item),
+                    contentDescription = item.fileName,
+                    error = rawPlaceholder,
+                    onZoomStateChanged = onZoomStateChanged
+                )
+            }
+        }
+
+        // LIVE 徽标常显
         if (item.isLive) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(16.dp)
-                    .background(inkBadgeBg(), CircleShape)
+                    .background(ink.badgeBg, CircleShape)
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                Text(
-                    "LIVE",
-                    style = TypeTokens.badge.copy(color = Color.White)
-                )
+                Text("LIVE", style = TypeTokens.badge.copy(color = Color.White))
             }
-        }
-        // 视频播放占位（M3-T4 ExoPlayer；M1 Coil 首帧 + 中央图标）
-        if (item.category == Categories.VIDEO) {
-            Icon(
-                imageVector = Icons.Outlined.PlayCircle,
-                contentDescription = "视频",
-                tint = Color(0x99FFFFFF),
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(72.dp)
-            )
-            Text(
-                text = formatDuration(item.durationMs),
-                style = TypeTokens.badge.copy(color = Color.White),
+            // 播放/退出按钮：未播放 play_circle，播放中 close（UI 规格 P5 §3）
+            IconButton(
+                onClick = { livePlaying = !livePlaying },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(16.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun inkBadgeBg(): Color = myPhoto().badgeBg
-
-// ---- 文件信息 Sheet（M1 轻量版；M3-T5 升级完整 EXIF 面板）----
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
-@Composable
-private fun FileInfoSheet(item: MediaItem, onDismiss: () -> Unit) {
-    val ink = myPhoto()
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = ShapeTokens.sheetTop,
-        containerColor = ink.surface,
-        scrimColor = ink.overlayScrims
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = SpacingTokens.pageMargin)
-                .padding(bottom = 32.dp)
-        ) {
-            Text(
-                item.fileName,
-                style = TypeTokens.section.copy(color = ink.textPrimary),
-                modifier = Modifier.padding(bottom = SpacingTokens.groupGap)
-            )
-            InfoRow("格式", item.ext.uppercase())
-            InfoRow("大小", Format.bytes(item.sizeBytes))
-            InfoRow("分辨率", Format.resolution(item.width, item.height))
-            if (item.category == Categories.VIDEO && item.durationMs > 0) {
-                InfoRow("时长", formatDuration(item.durationMs))
-            }
-            // 路径行：长按复制（§7 手势表）+ Toast「已复制」
-            val clipboardManager = remember(item) {
-                context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        onClick = {},
-                        onLongClick = {
-                            clipboardManager.setPrimaryClip(
-                                ClipData.newPlainText("path", item.path)
-                            )
-                            Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
-                        }
-                    )
-                    .padding(vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.rowGap)
+                    .padding(12.dp)
             ) {
-                Text(
-                    "路径",
-                    style = TypeTokens.meta.copy(color = ink.textSecondary),
-                    modifier = Modifier.width(64.dp)
-                )
-                Text(
-                    item.path,
-                    style = TypeTokens.body.copy(color = ink.textPrimary)
+                Icon(
+                    imageVector = if (livePlaying) Icons.Outlined.Close else Icons.Outlined.PlayCircle,
+                    contentDescription = if (livePlaying) "退出播放" else "播放动态照片",
+                    tint = Color(0xB3FFFFFF),
+                    modifier = Modifier.size(40.dp)
                 )
             }
-            Text(
-                "长按路径行可复制 · 完整拍摄参数（EXIF）将在 M3 提供",
-                style = TypeTokens.meta.copy(color = ink.textSecondary),
-                modifier = Modifier.padding(top = 4.dp)
-            )
         }
     }
 }
 
+/** 视频（M3-T4）：ExoPlayer 直接播放，当前页自动播放；翻走/退后台暂停，回来继续 */
+@UnstableApi
 @Composable
-private fun InfoRow(label: String, value: String) {
-    val ink = myPhoto()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.rowGap)
-    ) {
-        Text(
-            label,
-            style = TypeTokens.meta.copy(color = ink.textSecondary),
-            modifier = Modifier.width(64.dp)
-        )
-        Text(value, style = TypeTokens.body.copy(color = ink.textPrimary))
+private fun VideoPage(item: MediaItem, isActive: Boolean) {
+    val player = rememberExoPlayer()
+    DisposableEffect(Unit) {
+        onDispose { player.release() }
+    }
+    LaunchedEffect(item.id) {
+        prepareFilePlayer(player, File(item.path), autoPlay = false)
+    }
+    LaunchedEffect(isActive) {
+        player.playWhenReady = isActive
+    }
+    PauseWhenInactive(player, isActive)
+    ExoPlayerSurface(player, modifier = Modifier.fillMaxSize(), useController = true)
+}
+
+/**
+ * live 播放卡片（M3-T3）：提取 MP4 → ExoPlayer 自动播放（无控制器）；
+ * 播完 / 出错 / 翻走 → [onFinished] 回到静帧。
+ */
+@UnstableApi
+@Composable
+private fun LivePlaybackCard(
+    item: MediaItem,
+    isActive: Boolean,
+    viewModel: DetailViewModel,
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val player = rememberExoPlayer()
+    var ready by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onDispose { player.release() }
+    }
+
+    LaunchedEffect(item.id) {
+        val file = viewModel.prepareLiveVideo(item)
+        if (file == null) {
+            onFinished()
+            return@LaunchedEffect
+        }
+        prepareFilePlayer(player, file, autoPlay = true)
+        ready = true
+    }
+
+    // 翻走 / 滑动中 → 退出播放回静帧
+    LaunchedEffect(isActive) {
+        if (!isActive) onFinished()
+    }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) onFinished()
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                onFinished()
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+
+    if (ready) {
+        Box(
+            modifier = modifier
+                .padding(horizontal = 16.dp, vertical = 64.dp)
+                .clip(ShapeTokens.card)
+                .background(Color.Black)
+        ) {
+            ExoPlayerSurface(player, modifier = Modifier.fillMaxSize(), useController = false)
+        }
     }
 }

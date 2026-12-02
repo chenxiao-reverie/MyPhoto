@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -27,7 +28,6 @@ import androidx.compose.ui.unit.IntSize
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import kotlinx.coroutines.launch
-import java.io.File
 import kotlin.math.abs
 
 /**
@@ -35,14 +35,15 @@ import kotlin.math.abs
  * - 双击：2x ↔ 1x
  * - 双指：1x–5x，超界回弹（上限 8x 触发回弹至 5x）
  * - 缩放时单指拖动；未缩放时不消费事件 → HorizontalPager 左右滑
+ * @param model Coil 模型：File（JPG/HEIC/GIF…）或 RawPreviewModel（RAW 内嵌预览，M3-T1）
  * @param lockedPager 是否锁定 pager 滚动（scale > 1 时 true）
  */
 @Composable
 fun ZoomableImage(
-    path: String,
+    model: Any,
     contentDescription: String?,
-    isVideo: Boolean,
     modifier: Modifier = Modifier,
+    error: Painter? = null,
     onZoomStateChanged: (isZoomed: Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -95,7 +96,7 @@ fun ZoomableImage(
         modifier = modifier
             .fillMaxSize()
             .onSizeChanged { viewSize = it }
-            .pointerInput(path) {
+            .pointerInput(model) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     var zoomedOrPanned = false
@@ -129,7 +130,7 @@ fun ZoomableImage(
                     if (zoomedOrPanned) settle()
                 }
             }
-            .pointerInput(path) {
+            .pointerInput(model) {
                 detectTapGestures(
                     onDoubleTap = {
                         scope.launch {
@@ -149,10 +150,11 @@ fun ZoomableImage(
     ) {
         AsyncImage(
             model = ImageRequest.Builder(context)
-                .data(File(path))
+                .data(model)
                 .build(),
             contentDescription = contentDescription,
             contentScale = ContentScale.Fit,
+            error = error,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -162,8 +164,5 @@ fun ZoomableImage(
                     translationY = offsetY.value
                 }
         )
-        if (isVideo) {
-            // M1：视频播放 M3-T4 实装（ExoPlayer）；此处 Coil 视频帧 + 播放占位
-        }
     }
 }

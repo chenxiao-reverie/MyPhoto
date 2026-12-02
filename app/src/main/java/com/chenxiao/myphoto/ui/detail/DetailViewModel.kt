@@ -5,20 +5,30 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chenxiao.myphoto.data.db.MediaItem
 import com.chenxiao.myphoto.data.repository.MediaRepository
+import com.chenxiao.myphoto.media.exif.ExifReader
+import com.chenxiao.myphoto.media.live.LiveVideoExtractor
 import com.chenxiao.myphoto.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 
 /**
  * 详情页 VM（P5）：窗口式相邻加载（预加载相邻 2 张，滑到边缘再扩展）。
  * 窗口顺序 = 网格顺序（dateTaken DESC，新 → 旧）：向右滑 = 更早。
+ * M3：+ EXIF 面板全量读取（IO）、live 视频段提取（IO）；播放器生命周期留在 Composable。
  */
 @HiltViewModel
 class DetailViewModel @Inject constructor(
     private val repository: MediaRepository,
+    private val liveExtractor: LiveVideoExtractor,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -37,17 +47,15 @@ class DetailViewModel @Inject constructor(
     private val _infoSheetVisible = MutableStateFlow(false)
     val infoSheetVisible: StateFlow<Boolean> = _infoSheetVisible
 
-    fun toggleInfoSheet() {
-        _infoSheetVisible.value = !_infoSheetVisible.value
-    }
-
-    fun dismissInfoSheet() {
-        _infoSheetVisible.value = false
-    }
+    private val _exif = MutableStateFlow(ExifUiState())
+    val exif: StateFlow<ExifUiState> = _exif.asStateFlow()
+    private var exifJob: Job? = null
 
     init {
         viewModelScope.launch { loadInitialWindow() }
     }
+
+    // ---------------------------------------------------------------- 窗口
 
     private suspend fun loadInitialWindow() {
         val current = repository.getItem(targetItemId) ?: return
@@ -86,13 +94,45 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    private var extendJobOlder: kotlinx.coroutines.Job? = null
-    private var extendJobNewer: kotlinx.coroutines.Job? = null
+    private var extendJobOlder: Job? = null
+    private var extendJobNewer: Job? = null
 
+    /** 页面落定：更新当前项；接近更旧尽头时扩展（append 不影响页码；prepend 扩展随 Pager 化另行处理） */
     fun onPageSettled(page: Int) {
         val w = _window.value ?: return
-        w.getOrNull(page)?.let { _currentItemId.value = it.id }
-        // M1 仅向更旧方向扩展（append 不影响页码；prepend 扩展 M3 随 Pager 化一并处理）
+        w.getOrNull(page)?.let { item ->
+            _currentItemId.value = item.id
+            if (_infoSheetVisible.value) loadExif(item.id)
+        }
         if (page >= w.size - 2) extendOlder()
+    }
+
+    // ---------------------------------------------------------------- EXIF 面板（M3-T5）
+
+    /** 顶栏 info 按钮：打开时按当前页读取；关闭即收起 */
+    fun toggleInfoSheet() {
+        val open = !_infoSheetVisible.value
+        _infoSheetVisible.value = open
+        if (open) loadExif(_currentItemId.value)
+    }
+
+    fun dismissInfoSheet() {
+        _infoSheetVisible.value = false
+    }
+
+    /** live 播放前置：按 offset/length 提取 MP4 到 cache（IO）；失败返回 null → 调用方停留在静帧 */
+    suspend fun prepareLiveVideo(item: MediaItem): File? = liveExtractor.extract(item)
+
+    private fun loadExif(itemId: Long) {
+        exifJob?.cancel()
+        _exif.update { ExifUiState(itemId = itemId, loading = true) }
+        exifJob = viewModelScope.launch {
+            val info = withContext(Dispatchers.IO) {
+                val item = repository.getItem(itemId) ?: return@withContext null
+                ExifReader.readFullExif(File(item.path))
+            }
+            // 翻页会取消旧任务；此处再校验 itemId 防止旧结果覆盖新页
+            _exif.update { if (it.itemId == itemId) ExifUiState(itemId, loading = false, info = info) else it }
+        }
     }
 }
