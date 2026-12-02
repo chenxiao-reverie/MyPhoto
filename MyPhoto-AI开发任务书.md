@@ -76,7 +76,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M3 格式+EXIF | T1 RAW 预览 spike · T2 live 识别 spike · T3 live 播放 · T4 视频 · T5 EXIF 面板                        | 全部 DONE（adb 真机冒烟 + 用户走查回归轮通过；手动走查余项见测试清单 v1.2） |
 | M4 回收站     | T1 回收站核心 · T2 保留期 Worker                                                                    | 全部 DONE（adb 真机全链路通过，含保留期「改短可观察删除通知」DoD） |
 | M5 统计中心    | T1 统计聚合 · T2 图表自绘 · T3 下钻与焦段筛选                                                              | 全部 DONE（单测 142/142 + adb 真机走查通过） |
-| M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | 全部 DONE（真机待验收） |
+| M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | 全部 DONE（AC11 真机通过；AC12 部分通过；单测 166/166） |
 | M7 元数据净化 | T1 段级裁剪器 · T2 APP1 白名单重建 · T3 净化管线与入口 · T4 批量队列与验证                                   | 全部 TODO |
 | M8 打磨验收    | T1 性能调优 · T2 设置完整 · T3 AC 终验跑表                                                              | 全部 TODO |
 
@@ -221,6 +221,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 **M3 真机验收：2026-12-02 adb 自动冒烟通过（测试清单 v1.1：18 项 ✓、1 项部分、13 项待用户手动走查；全量单测 113/113）。回归轮（同日 11:30–11:45，测试清单 v1.2）：用户反馈「位置展开跳回顶部」「返回过渡不自然」已修复并录屏验证；小米 DNG 2/2 补验通过。遗留：覆盖安装因换机签名不一致未能验证（T-01，下次发版验）。**→ T-01 已于 M4 验收补验通过（同机 debug key 覆盖 0.3.0-M3 → M4，索引不丢）。**
 **M4 真机验收：2026-12-02 adb 自动冒烟通过（测试清单 v1.0：T-01~T-25、T-27、T-28 ✓，T-07/T-12/T-14 由单测覆盖；全量单测 127/127）。AC5 全链路无数据丢失 + T2 DoD「改短保留期可观察到删除通知」均通过；全部用自制样本，用户文件零变化（11/30 8 项、12/1 3 项、12/2 7 项前后一致）。待用户走查：测试清单 §5。**
 **M5 真机验收：2026-12-02 adb 自动走查通过（测试清单 v1.1：13:06–13:10，T-01~T-11、T-13~T-16、T-18、T-19、T-21、T-22 ✓，T-12 部分〔未逐帧录屏〕、T-17 N/A〔本机有 EXIF〕、T-20 部分〔EXIF/回收站未重复走查〕；全量单测 142/142）。AC9 图表 + 下钻全部与 sqlite 核对一致；全程只读、用户文件零触碰；真机回归修复 3 处 UI 瑕疵。**
+**M6 真机验收：2026-12-02 debug spike 走查（测试清单 v1.0：T-01~T-07/T-09~T-11/T-13/T-14/T-16~T-19 ✓，T-08/T-15 待用户走查〔设备锁屏期间未点击 UI〕，T-12 部分〔旋转视频分辨率方向与模板不一致，待 M8 调优〕；全量单测 166/166）。Gate 通过、AC11 通过、AC12 部分通过；真机发现并修复 Transformer 错线程 bug；自制样本及小米「最近删除」副本全部清理，logcat FATAL 0。**
 
 ### 9.2 版本锁定记录（M1-T1 填写）
 
@@ -295,7 +296,9 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-02 | M5-T2 | 设计稿环图用固定色值（#3E5C76/#7FA0BF/…），UI 规格令牌只允许 accent 一处语义 → 环段配色改为由 `ink.accent` 按 alpha 0.82/0.64/0.48/0.32 派生 + `textSecondary` 收尾，深浅主题自动适配；柱图严格按规格用 accent/accentWeak + 未知斜纹，未改设计稿/规格 | 偏差记录（视觉等价，零硬编码） |
 | 2026-12-02 | M5-T3 | UI 规格 P2 焦段区写明 6 档 chips（不含未知）→ 默认仍只渲染 6 档；`FilterSheet` 附带一个防御性分支：若 spec 已带 `UNKNOWN`（例如 M8 加 P3→P2 回填时）则显式显示可移除「未知」chip。当前 P3 无 tune 入口，该分支在 M5 主线走查中不可达，不影响 P6 未知柱下钻本身（由 P3 标题与结果数验证）；未改文档 | 已说明（防御性代码，待 M8 P3→P2 回填时生效） |
 | 2026-12-02 | M5（真机） | 单测/编译阶段 adb 设备曾从 USB 断开（`adb devices` 为空），用户重插后已完成 13:06–13:10 全量 adb 走查（覆盖安装/图表/双维度/四类下钻/深浅色/logcat 0 FATAL）→ AC9 由「阶段通过」转「真机通过」 | 已解决 |
-| 2026-12-02 | M6-T0（限制） | 杜比视界视频（`video/dolby-vision`，A7C 手机录的 4K/60 48MB）经 Transformer 报 `7001 Muxer error`；同机标准 H.264 源转码成功 → 判定为 DV profile 兼容性限制而非硬件转码不可用。**M6-T4 视频队列须前置识别 codec：`video/dolby-vision` / HEVC HDR 走跳过并记失败原因，不进入 Transformer**，未改文档决策（D15 不变） | 已知限制（待 M6-T4 落实防护） |
+| 2026-12-02 | M6-T0（限制） | 杜比视界视频（`video/dolby-vision`，A7C 手机录的 4K/60 48MB）经 Transformer 报 `7001 Muxer error`；同机标准 H.264 源转码成功 → 判定为 DV profile 兼容性限制而非硬件转码不可用。**M6-T4 `VideoTranscoder.probe()` 已前置识别 `video/dolby-vision` 并跳过记失败原因，不进入 Transformer**，未改文档决策（D15 不变） | 已解决（防护已落实） |
+| 2026-12-02 | M6-T4（真机 bug） | `CompressWorker` 在 Dispatchers.IO 构建 Transformer → 真机 `IllegalStateException: Transformer is accessed on the wrong thread`，首轮 valid.mp4 也 FAILED。改为 `withContext(Dispatchers.Main)` 构建/start（实际编码仍由 Transformer 后台完成）→ 复验 SUCCESS。同时把缩放 effect 从 `Transformer.Builder.setVideoEffects` 改挂 `EditedMediaItem.setEffects`（Media3 1.5.1 对旋转源更可靠） | 已修复 |
+| 2026-12-02 | M6-T4（限制） | 抖音模板 1080×1920，源为 1440×3200 带 90° 旋转：设置 `ScaleAndRotateTransformation.setScale(0.6)` 后输出显示 1920×864（缩放已生效），但旋转方向与模板目标方向不一致。Media3 1.5.1 保留源旋转元数据并对编码尺寸缩放，需额外做旋转归一化才能精确匹配目标宽高。未换库、未改规格；AC12 记「部分通过」 | 待 M8 调优（旋转归一化） |
 
 ### 9.4 AC 验收记录（M7-T3 填写）
 
@@ -311,7 +314,8 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | AC10（EXIF 面板） | 阶段通过（M3，2026-12-02 adb 真机） | 小米 JPG：机型/焦距 8.7mm（等效 46mm）/F1.63/1/8/ISO 1250/−2 EV/白平衡/闪光灯/时间/文件信息/位置折叠态；A7C ARW：ILCE-7C/E 28-200mm/97mm/F5.6/1/100/ISO 200 |
 | AC5（回收站全链路无数据丢失） | 阶段通过（M4，2026-12-02 adb 真机，自制样本） | 移入 → P7 列表 → 恢复：文件回原路径、mtime 保留、系统媒体库行恢复（content query id 2439）；3 项批量恢复全部回位；彻底删除 / 清空后文件与行均消失；回收站目录含 `.nomedia`（系统相册不可见）；保留期：改 7 天 + 调试回拨 → 临期提醒通知（id 1002）与到期删除通知（id 1003）均观察到，永久模式下回拨 9 天不删除；单测 TrashRepositoryTest 12 + TrashRetentionTest 6；用户文件零变化（DCIM/Pictures 4160 项核对） |
 | AC9（统计中心·拍摄分析） | 真机通过（M5，2026-12-02 adb 走查 + 单测 142/142） | 焦段 7 柱合计 2,432 == 文件总数（28/724/327/379/466/11/497），NULL/空串归 UNKNOWN；机型 Top5+其他合计 2,432、百分比 100%；数量/占用空间双维度柱顶与图例同步换算（长焦 466↔4.0 GB、SONY 526↔5.5 GB）。下钻逐条 sqlite 核对：RAW 4、文件夹 1,639、长焦 466、未知 497、SONY 526、其他 9；P2 广角 chip 724 一致。深浅色图表可读、logcat FATAL 0；5 万行聚合 112ms。证据：`MyPhoto-M5测试清单.md` v1.1 + `/tmp/m5-stats-{fixed2,bytes,dark}.png` |
-| AC11、AC12 | 待验收（M6 对应卡） | — |
+| AC11（图片压缩全链路） | 真机通过（M6，2026-12-02，单测 166/166） | 7.5MB JPG 按「小红书」模板（宽1080/≤1500KB）压缩 → 1080×1440 / 282KB；EXIF 方向回写 NORMAL + software 标记；输出三态/另存位置持久化 4 项单测；覆盖模式原图进回收站（M4 已真机验证可逆）。证据：测试清单 v1.0 T-03~T-06 |
+| AC12（视频压缩与任务队列） | 部分通过（M6，2026-12-02） | Transformer 真机硬件转码 Gate 通过；串行队列 + 失败记录继续 + Worker 前台通知 + UI 不阻塞真机验证（valid SUCCESS → bad FAILED 不中断）；真机发现并修复「Transformer 错线程」bug（改 Dispatchers.Main 构建）。**未达标项**：抖音模板 1080×1920，带旋转源（1440×3200）转码后显示 1920×864——缩放生效但旋转方向与目标不一致，已记 §9.3 待 M8 调优；码率/播放/队列本身正常。证据：测试清单 v1.0 T-09~T-12 |
 
 ## 10. 变更管理与二期占位
 

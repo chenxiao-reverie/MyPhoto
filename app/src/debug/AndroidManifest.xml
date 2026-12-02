@@ -5,5 +5,14 @@
         <activity
             android:name="com.chenxiao.myphoto.spike.TransformerSpikeActivity"
             android:exported="true" />
+        <activity
+            android:name="com.chenxiao.myphoto.spike.ImageCompressSpikeActivity"
+            android:exported="true" />
+        <activity
+            android:name="com.chenxiao.myphoto.spike.ExportJpgSpikeActivity"
+            android:exported="true" />
+        <activity
+            android:name="com.chenxiao.myphoto.spike.QueueSpikeActivity"
+            android:exported="true" />
     </application>
 </manifest>
