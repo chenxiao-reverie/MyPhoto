@@ -26,10 +26,10 @@
 
 | 项    | 值                                                                                                                                                           |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 是什么  | 个人自用安卓相册管理 APP：全格式筛选查看（JPG/PNG/GIF/HEIC/ARW/DNG/live 图/视频）+ 模板化大小筛选 + 压缩引擎与发布模板 + 统计中心 + EXIF 查看 + 自建回收站                                                    |
+| 是什么  | 个人自用安卓相册管理 APP：全格式筛选查看（JPG/PNG/GIF/HEIC/ARW/DNG/live 图/视频）+ 模板化大小筛选 + ~~压缩引擎与发布模板~~（v1.5 整体移除）~~+~~ 统计中心 + EXIF 查看 + 元数据净化 + 自建回收站                                                    |
 | 唯一用户 | 老板本人（小米 15 Ultra，澎湃 OS 4 / Android 15+，API 35+）；相机 Sony A7C 一代                                                                                              |
 | 发布形态 | 个人 sideload APK，不上架；权限走 MANAGE_EXTERNAL_STORAGE 手动授权                                                                                                        |
-| 技术栈  | Kotlin + Jetpack Compose（Material 3）+ Room + Media3（含 Transformer）+ Coil 3 + Paging 3 + Hilt + WorkManager + androidx.exifinterface + sh.calvin.reorderable |
+| 技术栈  | Kotlin + Jetpack Compose（Material 3）+ Room + Media3（~~含 Transformer~~ v1.5 起仅 ExoPlayer——压缩功能整体移除，transformer 依赖出白名单）+ Coil 3 + Paging 3 + Hilt + WorkManager + androidx.exifinterface + sh.calvin.reorderable |
 | 硬红线  | 一期无 NDK；图表 Canvas 自绘；不上架；不改需求（改需求先改方案书）                                                                                                                     |
 | 规模目标 | 5 万文件库流畅；筛选响应 ≤5 秒                                                                                                                                          |
 | 包名   | `com.chenxiao.myphoto`                                                                                                                                      |
@@ -39,25 +39,26 @@
 | 文件                    | 版本   | 职责                                                        | 何时读            |
 | --------------------- | ---- | --------------------------------------------------------- | -------------- |
 | MyPhoto-AI开发任务书（本文件）  | v1.0 | 执行顺序 / 验收 / 进度台账                                          | **每次会话必读**     |
-| MyPhoto-需求确凿书与技术方案.md | v1.2 | 需求唯一依据 + 架构 + 数据模型 + 核心算法（§8 决策 D1–D19、§15 数据模型、§16 技术方案） | 每张任务卡开工前读对应章节  |
-| MyPhoto-UI设计规格.md     | v1.2 | P1–P9 页面规格 + 设计令牌 + 组件清单 + 手势表                            | 写 UI 代码前读对应页面节 |
+| MyPhoto-需求确凿书与技术方案.md | ~~v1.2~~ **v1.4** | 需求唯一依据 + 架构 + 数据模型 + 核心算法（§8 决策 D1–D19、§15 数据模型、§16 技术方案） | 每张任务卡开工前读对应章节  |
+| MyPhoto-UI设计规格.md     | ~~v1.2~~ **v1.5** | P1–P9 页面规格 + 设计令牌 + 组件清单 + 手势表                            | 写 UI 代码前读对应页面节 |
 | MyPhoto-UI设计稿.html    | —    | 8 屏视觉参照                                                   | 对 UI 布局有疑问时    |
 
 ## 3. 硬约束速查（违规 = 任务失败）
 
 ### 3.1 依赖白名单（新增任何依赖必须先走 §0.5 阻塞流程）
 
-Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer + Transformer）/ WorkManager / androidx.exifinterface / kotlinx-serialization（模板 rulesJson）/ sh.calvin.reorderable / metadata-extractor（RAW 预览兜底校验，可选）/ junit + Robolectric（测试）。
+Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（~~ExoPlayer + Transformer~~ v1.5：仅 ExoPlayer——Transformer 随视频压缩功能整体移除出白名单）/ WorkManager / androidx.exifinterface / kotlinx-serialization（模板 rulesJson）/ sh.calvin.reorderable / metadata-extractor（RAW 预览兜底校验，可选）/ junit + Robolectric（测试）。
 
 ### 3.2 禁止事项
 
 1. 一期禁用 NDK / 任何 C++ 库（LibRaw 属二期）。
 2. 禁引第三方图表库（P6 图表 Canvas 自绘）。
-3. 禁引 Luban 旧库（压缩算法自研移植，方案书 §16.8）。
-4. 禁引 ffmpeg-kit（已退役）——视频转码只用 Media3 Transformer。
-5. 禁止 GIF 压缩、禁止平台直传发布、禁止相机导入模块。
+3. ~~禁引 Luban 旧库（压缩算法自研移植，方案书 §16.8）~~（v1.5：压缩功能整体移除，该条随功能下线留档）。
+4. ~~禁引 ffmpeg-kit（已退役）——视频转码只用 Media3 Transformer~~（v1.5：视频压缩整体移除，Transformer 出白名单，该条留档）。
+5. ~~禁止 GIF 压缩~~（v1.5：压缩功能整体移除）、禁止平台直传发布、禁止相机导入模块。
 6. 禁止使用 MediaStore 作为唯一数据源（自建 Room 索引为准，方案书 D6）。
 7. 版本锁定：M1-T1 初始化后锁定的版本号写入台账，后续里程碑禁升级 major。
+8. **（v1.5 新增）一期不做图片/视频压缩与 RAW 导出 JPG**（用户裁决 2026-12-02，方案书 v1.4 §4「不做」清单 #7）：相关代码/模板/路由/表已整体移除，共享输出设施改名净化专用（SanitizeOutputPolicy 等）。
 
 ## 4. 环境与工作流
 
@@ -76,7 +77,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M3 格式+EXIF | T1 RAW 预览 spike · T2 live 识别 spike · T3 live 播放 · T4 视频 · T5 EXIF 面板                        | 全部 DONE（adb 真机冒烟 + 用户走查回归轮通过；手动走查余项见测试清单 v1.2） |
 | M4 回收站     | T1 回收站核心 · T2 保留期 Worker                                                                    | 全部 DONE（adb 真机全链路通过，含保留期「改短可观察删除通知」DoD） |
 | M5 统计中心    | T1 统计聚合 · T2 图表自绘 · T3 下钻与焦段筛选                                                              | 全部 DONE（单测 142/142 + adb 真机走查通过） |
-| M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | 全部 DONE（AC11 真机通过；AC12 部分通过；单测 166/166） |
+| M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | ~~全部 DONE（AC11 真机通过；AC12 部分通过；单测 166/166）~~ **整体移除（用户裁决 2026-12-02，方案书 v1.4）**：功能/模板/RAW 导出随代码删除；共享设施（输出三态/串行队列/任务中心）改名净化专用保留；AC11/AC12 作废，有效 AC 11 条 |
 | M7 元数据净化 | T1 段级裁剪器 · T2 APP1 白名单重建 · T3 净化管线与入口 · T4 批量队列与验证                                   | 全部 DONE（AC13 真机通过；单测 209/209；附带回收站目录迁移真机通过；UI 走查余项见 M7 测试清单 §10） |
 | M8 打磨验收    | T1 性能调优 · T2 设置完整 · T3 AC 终验跑表                                                              | 全部 TODO |
 
@@ -94,7 +95,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
   - DoD：APK 装上真机可打开，三 Tab 可切换，深浅色跟随系统切换令牌。
   - 关联：UI 规格 §2/§3.1；方案书 §13。
 - **M1-T2 数据模型**
-  - 目标：Room 全表一次建齐（media_items 全字段+8 索引 / size_templates+seed / compress_templates+5 seed / DAO）。
+  - 目标：Room 全表一次建齐（media_items 全字段+8 索引 / size_templates+seed / ~~compress_templates+5 seed~~〔v1.5：表随压缩功能移除，migration 1→2 DROP；M1 建表时为 v1.0 口径留档〕 / DAO）。
   - DoD：单元测试插入/查询 seed 与字段往返正确；`rulesJson` 序列化往返正确。
   - 关联：方案书 §15（字段与索引逐项照抄，不增不减）。
 - **M1-T3 权限流**
@@ -119,7 +120,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 - **M2-T1 筛选引擎**：模板 SQL + 自定义区间 + 格式/日期/焦段维度 + 结果页列表（超限 danger 加粗）/网格切换 + 排序菜单。DoD：AC2（≤2 击、万级 ≤5 秒）。关联：方案书 §16.4；UI 规格 P2/P3。  
   |  |  |  
   | --- | --- |
-- **M2-T2 模板管理页**：双组 Tab（大小筛选|发布压缩）；大小模板完整 CRUD（P4b 编辑器）+ 恢复默认 seed（确认弹窗，seed 落末位）；**拖拽排序（sh.calvin.reorderable，D19：顺序=拖拽结果，pinned 仅控制快捷显示）**。DoD：AC8。关联：方案书 §16.4；UI 规格 P4/P4b。
+- **M2-T2 模板管理页**：~~双组 Tab（大小筛选|发布压缩）~~（v1.5：压缩组整体移除，模板页改单组——仅大小筛选；D18 同步改）；大小模板完整 CRUD（P4b 编辑器）+ 恢复默认 seed（确认弹窗，seed 落末位）；**拖拽排序（sh.calvin.reorderable，D19：顺序=拖拽结果，pinned 仅控制快捷显示）**。DoD：AC8。关联：方案书 §16.4；UI 规格 P4/P4b。
 - **M2-T3 批量多选**：长按进入多选、BatchActionBar（移入回收站按钮，压缩按钮此里程碑占位禁用）。DoD：多选勾选状态与操作正确。关联：UI 规格 §5。
 - **M2-T4 主页胶囊行**：pinned 模板 chips 按 sortIndex 横向滚动 +「管理模板」入口 + 一键应用。DoD：北极星 ≤2 击路径走通。关联：UI 规格 P1。
 
@@ -142,15 +143,15 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 - **M5-T2 图表自绘**：焦段柱状图（7 组、未知斜纹、数量/空间双维度）+ 机型环形图（Top5+其他）+ 400ms 生长动画。DoD：AC9 图表部分。
 - **M5-T3 下钻与焦段筛选**：柱/环段点击 → P3 预置筛选；筛选器焦段 chips。DoD：AC9 下钻部分。
 
-### M6 压缩与发布模板
+### ~~M6 压缩与发布模板~~（v1.5：整体移除——用户裁决 2026-12-02「把压缩功能给去了。还有发布压缩的模板」，方案书 v1.4 同步；以下卡留档备查）
 
-- **M6-T0 Transformer spike（Gate 卡）**：真机单文件转码验证（1080p→码率减半）。**DoD：成功→继续；失败→台账记 BLOCKED（附 Logcat），等用户裁决 D15 备选，禁止自行换库。**
-- **M6-T1 图片管线 ImageCompressor**：inSampleSize→SCALE/CROP 缩放→质量迭代（targetSizeKb，q 下限 40，≤6 轮）+ EXIF 方向回写；单元测试覆盖迭代逻辑。DoD：AC11 压缩质量与体积部分。
-- **M6-T2 输出方式三态**：CompressConfirmDialog（覆盖/另存 + 记住勾选 → DataStore）+ 设置页默认与另存目录；覆盖模式 = 原图进回收站可逆实现（方案书 §16.8）。DoD：AC11 输出方式部分。**2026-12-02 M7 走查裁决：「记住勾选」已按用户要求移除（D14 更新），输出方式每次弹窗现选；设置页默认策略保留。**
-- **M6-T3 发布模板编辑器 P4c**：压缩模板 CRUD + 校验 + 平台徽标。DoD：模板参数可存取并驱动压缩。
-- **M6-T4 视频队列**：VideoTranscoder（Transformer 封装）+ CompressWorker 串行队列 + 前台通知 + 失败记录继续。DoD：AC12。
-- **M6-T5 任务中心 P9**：进行中卡 + 结果列表（原大小→新大小→节省）+ 失败重试。DoD：与队列联动。
-- **M6-T6 RAW 导出 JPG**：嵌入预览 → q90 输出 + 弹窗明示分辨率。DoD：A7C ARW 导出成功且为 ~1616×1080。
+- **M6-T0 Transformer spike（Gate 卡）**：真机单文件转码验证（1080p→码率减半）。**DoD：成功→继续；失败→台账记 BLOCKED（附 Logcat），等用户裁决 D15 备选，禁止自行换库。**（历史：Gate 通过；v1.5 Transformer 出白名单）
+- **M6-T1 图片管线 ImageCompressor**：inSampleSize→SCALE/CROP 缩放→质量迭代（targetSizeKb，q 下限 40，≤6 轮）+ EXIF 方向回写；单元测试覆盖迭代逻辑。DoD：AC11 压缩质量与体积部分。（v1.5：代码删除，QualityIterationsTest 同删）
+- **M6-T2 输出方式三态**：~~CompressConfirmDialog（覆盖/另存 + 记住勾选 → DataStore）~~ + 设置页默认与另存目录；覆盖模式 = 原图进回收站可逆实现（方案书 §16.8）。DoD：AC11 输出方式部分。**2026-12-02 M7 走查裁决：「记住勾选」已按用户要求移除（D14 更新），输出方式每次弹窗现选；设置页默认策略保留。**（v1.5：三态策略改名 SanitizeOutputMode/SanitizeSaveLocation 保留服务净化——落盘语义覆盖=原图进回收站可逆/另存=`_sanitized` 后缀或 MyPhotoSanitized 统一目录；prefs key 沿用 compress_output_mode/compress_save_location 存量兼容；设置页「压缩」组改「净化」组）
+- **M6-T3 发布模板编辑器 P4c**：压缩模板 CRUD + 校验 + 平台徽标。DoD：模板参数可存取并驱动压缩。（v1.5：P4c 编辑器/路由/compress_templates 表/5 个平台 seed 整体移除；Room migration 1→2 DROP TABLE compress_templates）
+- **M6-T4 视频队列**：VideoTranscoder（Transformer 封装）+ CompressWorker 串行队列 + 前台通知 + 失败记录继续。DoD：AC12。（v1.5：压缩分支删除；CompressWorker→SanitizeWorker 仅保留 SANITIZE 分派，串行队列机制保留）
+- **M6-T5 任务中心 P9**：进行中卡 + 结果列表（原大小→新大小→节省）+ 失败重试。DoD：与队列联动。（v1.5：P9 改名「处理任务」仅展示净化结果行；CompressTaskStore→SanitizeTaskStore，prefs 文件名 myphoto_compress_tasks 不变）
+- **M6-T6 RAW 导出 JPG**：嵌入预览 → q90 输出 + 弹窗明示分辨率。DoD：A7C ARW 导出成功且为 ~1616×1080。（v1.5：ExportJpg 同批移除——用户裁决与压缩同去掉；RAW 项 more 菜单仅保留「元数据净化」禁用提示）
 
 ### M7 元数据净化（v1.3 新增，方案书 §16.9）
 
@@ -159,19 +160,20 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 - **M7-T2 ExifRebuilder APP1 白名单重建**：读白名单字段（Make/Model/Lens/时间/曝光/ISO/焦距/白平衡/闪光/EV/Orientation/分辨率/ColorSpace）→ 按规范重建 TIFF APP1（小端、IFD0→ExifIFD 链，GPS/IFD1 按开关，恒去 MakerNotes/Software 等）→ 回写重算长度。
   - DoD：重建产物 AndroidX + metadata-extractor 双读字段一致；Orientation 保留（横图不横置）；无 GPS/缩略图残留；单测覆盖字段往返。
 - **M7-T3 SanitizePipeline 净化管线与入口**：格式分派（JPEG/PNG/WebP；RAW/HEIC 明示「暂不支持」）→ live 分支（保留 GCamera XMP APP1 与尾部 MP4）→ SanitizeVerifier 双重重读验证（失败保原文件）→ MetadataSanitizeDialog（检测摘要卡 + GPS/缩略图开关 + 输出二态每次现选，复用 §16.8 落盘语义；「记住此方式」选框已按 2026-12-02 真机走查裁决移除）→ 详情页 more + 批量栏溢出入口。
-  - DoD：AC13 全链路（污染样本净化断言 + live 样本净化后仍可播 + 三态行为同 AC11 + 像素零改动）。
-- **M7-T4 批量队列与任务中心**：CompressWorker 增 SANITIZE 任务类型（串行队列 + 通知）；任务中心结果行「已移除 XMP/IPTC/MakerNotes/…（−38KB）」。
-  - DoD：批量净化 20+ 文件后台完成、UI 不阻塞、失败行可重试。
+  - DoD：AC13 全链路（污染样本净化断言 + live 样本净化后仍可播 + 三态行为同 AC11 + 像素零改动）。（v1.5 注：引用的 §16.8 落盘语义已由方案书 v1.4 重定义为净化输出策略 SanitizeOutputPolicy，行为口径不变）
+- **M7-T4 批量队列与任务中心**：~~CompressWorker~~ **SanitizeWorker**（v1.5 改名）增 SANITIZE 任务类型（串行队列 + 通知）；任务中心结果行「已移除 XMP/IPTC/MakerNotes/…（−38KB）」。
+  - DoD：批量净化 20+ 文件后台完成、UI 不阻塞、失败行可重试。（v1.5：压缩任务类型随功能移除，队列 JSON 残留 COMPRESS 任务读取时过滤丢弃；渠道 id "compress" 沿用）
 
 - **M7 附带：回收站目录迁移（用户裁决 2026-12-02，随 M7 一起做）**：现路径 `Android/media/<包名>/trash/` 为应用专属外部目录，**卸载即连带删除**（M2 时期 3 张截图已因此丢失）。迁到非应用专属路径（候选 `/storage/emulated/0/MyPhoto/.trash/`，含 `.nomedia`，系统相册不可见）。实施顺序：先改方案书 §16.5 路径口径 → `TrashRepository.trashDir()` 改路径 + 首次启动把旧目录文件 rename 到新目录并更新行 path/parentDir → 真机验证「卸载重装后回收站文件仍在」。详见 §9.3。
 
 ### M8 打磨验收（原 M7 顺延）
 
-- **M8-T1 性能调优**：网格滚动帧率、筛选耗时、聚合耗时、压缩/净化队列并发=1 落实。
-- **M8-T2 设置页完整**：扫描目录/白名单/重扫、压缩组、净化开关默认值、保留期、恢复默认、关于。
-- **M8-T3 AC 终验跑表**：逐条执行 §6 AC1–AC13，结果写入台账（§9.4），全过 = 一期验收完成。
+- **M8-T1 性能调优**：网格滚动帧率、筛选耗时、聚合耗时、~~压缩/~~净化队列并发=1 落实。
+- **M8-T2 设置页完整**：扫描目录/白名单/重扫、~~压缩组~~净化组（输出方式默认 + 另存位置，v1.5 语义改服务净化）、净化开关默认值、保留期、恢复默认、关于。
+- **M8-T3 AC 终验跑表**：逐条执行 §6 AC1–AC13（~~AC11/AC12 已作废~~ v1.5：有效 AC 11 条），结果写入台账（§9.4），全过 = 一期验收完成。
 
 > **v1.1 排期变更记录**（2026-12-02）：方案书升 v1.3 新增「元数据净化」→ 原 M7 打磨验收顺延为 M8；§6 验收标准扩至 AC13（方案书为准）。
+> **v1.5 变更记录**（2026-12-02，用户裁决）：压缩功能整体移除（方案书 v1.4 / UI 规格 v1.5 / 本任务书同步）——M6 卡留档；共享设施改名净化专用（SanitizeOutputPolicy/SanitizeOutputMode/SanitizeSaveLocation/SanitizeTask/SanitizeTaskStore/SanitizeWorker，prefs key 与通知渠道 id 沿用存量值）；RAW 导出 JPG 同批移除；AC11/AC12 作废；media3-transformer 出白名单；Room version 1→2 migration DROP compress_templates。M8 范围相应收窄（旋转视频分辨率归一化调优随 AC12 关闭）。
 
 ## 8. Spike 与风险触发点（提前做，别等到集成期）
 
@@ -179,7 +181,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | ------------- | ------------------- | ----------------------- | -------------------- |
 | RAW 预览        | M3 首日               | A7C ARW / 小米 DNG 嵌入预览提取 | 台账记 BLOCKED + 失败样本保留 |
 | live 四级识别     | M3 首日               | 小米真机 Motion Photo 偏移    | 降级 ftail 兜底路径验证      |
-| Transformer   | M6 首日（Gate 卡 M6-T0） | 硬件转码可用性                 | 台账记 BLOCKED，等用户裁决    |
+| Transformer   | ~~M6 首日（Gate 卡 M6-T0）~~（v1.5：压缩移除，该 spike 随功能下线留档） | 硬件转码可用性                 | 台账记 BLOCKED，等用户裁决    |
 | EXIF 35mm 覆盖率 | M3 完成后              | 真实库未知组占比（仅观察，无阈值）       | 结果记台账，供二期决策          |
 
 ## 9. 进度台账（AI 维护，每卡必更新）
@@ -197,7 +199,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M2-T1              | DONE  | 2026-12-01 | M2-T1  | 筛选引擎：FilterSpec+SQL构建器（RawQuery）/P2 FilterSheet/P3 结果页（列表网格切换+排序+超限danger+摘要行）/导航/tune激活点；单测 10 项全过。**真机 AC2（≤2击路径、万级≤5秒）由用户自行验收，待反馈**                                                                                                                                                                   |
 | M2-T2              | DONE  | 2026-12-01 | M2-T2  | P4 模板管理：双组 Tab（记住停留组）/大小模板完整 CRUD（编辑/复制/重命名/置顶/删除二次确认）/P4b 规则编辑器（类别多选→按类别展开、行内校验、内置信息条）/两组长按拖拽排序回写 sortIndex（D19）/恢复默认 seed 落末位（确认弹窗）；单测 15 项全过。**压缩组 CRUD 编辑器（P4c）按任务书归 M6-T3，本期压缩组仅列表/置顶/排序/恢复默认；真机 AC8 由用户自行验收** |
 | M2-T3              | DONE  | 2026-12-01 | M2-T3  | 批量多选：P1/P3 长按进多选（默认勾选）、点击切换、全选（当前已加载项）、勾选圈（右上/行尾）、未选压暗；BatchActionBar（#26251F 圆角16 悬浮）= 压缩占位禁用 + 移入回收站 + 取消；移入回收站最小链路 `TrashRepository.moveToTrash`（同卷 rename 进 Android/media/<pkg>/trash + DB trashed/originalPath，失败不中断 Snackbar danger）；单测 4 项全过。**真机由用户自行验收** |
-| M2-T4              | DONE  | 2026-12-01 | M2-T4  | 主页胶囊行：pinned 大小模板按 sortIndex 横向滚动（选中态 accentWeak/accent）+ 末尾「管理模板」入口（→P4）；点胶囊 = 以模板为唯一条件一键直达 P3（北极星 ≤2 击）。**压缩组 pinned 胶囊待 M6 有压缩动作后再接入（方案书 §16.4 两组前缀图标）；真机由用户自行验收** |
+| M2-T4              | DONE  | 2026-12-01 | M2-T4  | 主页胶囊行：pinned 大小模板按 sortIndex 横向滚动（选中态 accentWeak/accent）+ 末尾「管理模板」入口（→P4）；点胶囊 = 以模板为唯一条件一键直达 P3（北极星 ≤2 击）。~~压缩组 pinned 胶囊待 M6 有压缩动作后再接入（方案书 §16.4 两组前缀图标）~~ **v1.5：压缩功能整体移除，压缩组胶囊永不接入（口径关闭）；真机由用户自行验收** |
 | M3-T1              | DONE  | 2026-12-02 | M3-T1  | RAW 内嵌预览：`RawPreviewExtractor`（TIFF IFD0/SubIFD/嵌套 IFD 扫描取最大 JPEG，JPEG 结构扫描兜底）+ `RawPreviewCache`（cache/raw_preview/<sha1>.jpg，键含 dateModified/size）+ Coil `RawPreviewFetcher` 接入缩略图/列表/详情。**真机 spike 2/2 ARW**（1616×1080、offset 135330、TIFF 路径命中 viaFallback=false）；A7C 预览 JPEG 无 EXIF、IFD0 Orientation=8 → 注入最小 Exif APP1 让 Coil 按竖向显示。**小米 DNG 2/2 补验（2026-12-02 用户补拍专业模式样本）**：4096×3072 内嵌预览、TIFF 路径、Orientation=6 注入，网格/详情竖向正确 |
 | M3-T2              | DONE  | 2026-12-02 | M3-T2  | live 四级识别：XMP Container（级 1）/ MicroVideoOffset（级 2）/ SEF（级 3）/ 尾段 ftyp 扫描（级 4，尾向分窗）+ `MotionPhotoValidator` box 链校验。**真机 spike 7/7 动态样本识别**（6 小米 GCAMERA_CONTAINER + 1 微信 MICROVIDEO），offset 与暴力扫描 ftyp 真值逐一相等，5/5 普通 JPG 零误判。基于小米 15 Ultra 实测修正：级 1 按 Mime 选视频项（GainMap 项也带 Length）、扣除 `Item:Padding`；级 4 由「只看最后 1MB」改尾向分窗（小米 MP4 2.4MB）。详见 §9.3 |
 | M3-T3              | DONE  | 2026-12-02 | M3-T3  | live 播放：`LiveVideoExtractor`（按 offset 切 MP4，级 4 结果按 `Mp4Boxes` 裁尾）→ cache/live_video/<sha1>.mp4 → ExoPlayer；详情页 LIVE 徽标 + 播放钮（播放中变 ✕，播完回静帧）。**真机通过**：MVIMG_20261005_154116 播放/回静帧正常，缓存 2506924 字节 = Item:Length |
@@ -208,17 +210,17 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M5-T1              | DONE  | 2026-12-02 | M5-T1  | 统计聚合：`StatsDao` 5 条 GROUP BY（总览/类别/文件夹 Top10/焦段 7 组/机型 make+model 联合分组，全部 `trashed=0`，焦段 NULL/空串/脏值归 UNKNOWN）+ `StatsRepository` Flow 快照（Top5+其他机片、占比留 UI 按维度换算）+ Hilt provider。`StatsAggregationTest` 4 项：手工核对总数 466MB/类别/文件夹顺序/焦段 7 组守恒/机型 Top5+其他可下钻；**5 万行聚合 112ms ≤5 秒** |
 | M5-T2              | DONE  | 2026-12-02 | M5-T2  | P6 统计中心实装：`StatsViewModel` Flow 快照；页内「空间占用/拍摄分析」分段 + 总览卡 + 类别/文件夹 Top10 占比条；`FocalBarChart`（7 柱、柱顶数值、最高柱 accent/其余 accentWeak、未知斜纹、Canvas 自绘）+ `CameraDonutChart`（Top5+其他、中心总数、图例）；首次进入 400ms 生长动画一次；命中检测抽成纯函数 `StatsChartGeometry`（柱 x 槽位 / 环极角反算，中心空白不响应）+ 3 项单测。全部取 myPhoto() 令牌，环段色由 accent 派生（深浅主题自动适配）。**真机通过**：adb 截图（浅/深/双维度）7 柱合计 2,432 == 文件总数、未知柱斜纹清晰、环图 Top5+其他合计 2,432/100%；真机回归修复①页内 Tab 补 `fillMaxWidth()`（原「空间占/拍摄分」截断）②图例长机型名改 weight+Ellipsis ③`cameraLabel` 去 Make 前缀重复。测试清单 v1.1 T-05~T-18 |
 | M5-T3              | DONE  | 2026-12-02 | M5-T3  | 下钻：P6 类别/文件夹行、柱、环段/图例 → `Routes.filterResult(FilterSpec, title)` → P3；`FilterSpec` 新增 `categories/parentDirs/cameraRefs`（@Serializable，导航往返单测覆盖），`FilterQueryBuilder` 增加对应组内 OR 条件并让 UNKNOWN 覆盖 `focalBand IS NULL/''/'UNKNOWN'`；P2 焦段 6 档 chips 保持规格，仅 UNKNOWN 下钻激活时补一个可移除「未知」chip。`StatsDrillDownTest` 6 项（真执行 + 占位符≡参数数 + 序列化往返）+ 路由往返 1 项；全量 142/142。**真机通过**：RAW 类别 4 项、宝贵时光文件夹 1,639 项、长焦 466 项、未知 497 项、SONY 526 项、其他 9 项逐条与 sqlite 核对一致；P2 广角 chip 724 项一致；测试清单 v1.1 T-07/T-09/T-13~T-16/T-19 |
-| M6-T0              | DONE  | 2026-12-02 | M6-T0  | **Gate 通过**：引入 `media3-transformer 1.5.1`（白名单内 D15），建 debug-only `TransformerSpikeActivity`（adb 广播式启动，输出写 app 内部 cache，观测 TAG=TransformerSpike）。小米 15 Ultra 真机：标准 H.264 源 3.30MB → H.264 输出 6.88MB，`onCompleted` 成功、elapsed≈4.8s → **硬件转码可用性 A10 验证通过，继续 M6 后续卡**。诊断记录：① 杜比视界源（`video/dolby-vision` 4K/60，48MB）报 `7001 Muxer error`（Transformer 对 DV profile 支持有限，正式管线需前置识别并跳过/降级）；② 首轮输出写 `/sdcard/Android/data/<pkg>/files` 失败（外部 app 专属目录不可写），改内部 cache 后正常。未记 BLOCKED（非 Transformer 本身不可用），未换库（D15 保持 Media3 Transformer） |
-| M6-T1              | DONE  | 2026-12-02 | M6-T1  | 图片管线：`QualityIterations` 纯算法（inSampleSize 2 的幂、SCALE/CROP 几何、q≥40≤6 轮折半迭代且末轮触底）+ `ImageCompressor`（Bitmap 降采样→方向矩阵→缩放→逐轮真编码逼近 targetSizeKb→ExifInterface 方向回写 NORMAL）；单测 9 项（`QualityIterationsTest`），全量 151/151。真机 AC11 图片部分待 T2 接入口后一并验收 |
-| M6-T2              | DONE  | 2026-12-02 | M6-T2  | 输出方式三态（D14）：`AppSettings` 扩 `compressOutputMode`（ASK/OVERWRITE/SAVE_AS）+ `compressSaveLocation`（SUFFIX/UNIFIED）SharedPreferences 持久化（零新依赖，DataStore 不在白名单）；`CompressConfirmDialog`（三态单选 + 记住勾选 + pinned 模板 chips + 覆盖模式 danger 提示 + RAW 导出分辨率明示）；`CompressOutputPolicy`（另存后缀/统一目录、覆盖模式原图经 `TrashRepository.moveToTrash` 进回收站可逆）；P8 设置页最小版（压缩输出方式/另存位置/保留期，完整组归 M8-T2）+ Gallery 设置入口接线。单测 4 项（`CompressOutputSettingsTest`），全量 155/155。**同日走查纠正**：弹窗改为只列「覆盖原图/另存副本」两项（“每次询问”归设置页策略）；默认非询问时不弹窗直跑；勾记住=写默认、下次不弹；`resolveMode` 兜底 ASK→SAVE_AS；补 3 项单测（169/169） |
-| M6-T3              | DONE  | 2026-12-02 | M6-T3  | P4c 压缩模板编辑器：`CompressTemplateRepository` 增 CRUD（新建落末位/编辑保留 isBuiltin+sortIndex/删除二次确认）；`CompressTemplateValidation` 纯校验（名称/质量40–95/SCALE 宽高至少一项>0/码率≥1）+ 单测 5 项；P4c 表单（平台徽标 chips/格式/质量 Slider/尺寸/适配/目标体积/视频参数/置顶）+ 压缩组 FAB/菜单编辑入口 + 路由 P4c。真执行单测：新建 trim/末位 sortIndex、内置标记保留、删除。全量 161/161。真机参数驱动压缩待 T4 入口联动验收 |
-| M6-T4              | DONE  | 2026-12-02 | M6-T4  | 视频队列：`VideoTranscoder`（Transformer 封装 + 杜比视界 codec 前置识别跳过，落实 M6-T0 限制）+ `CompressExecutor`（按类别分派图片/视频 + 三态落盘 + 覆盖原图进回收站）；`CompressWorker`（HiltWorker 串行消费队列 + dataSync 前台通知 + 单项失败记录继续 + 进度上报）；`CompressLaunchDialog` 接 P1/P3 批量栏「压缩」按钮（确认方式/模板 → 入队 + 启 Worker）。单测：队列 5 项（去重/串行/失败继续/重试/持久化），全量 166/166。真机 AC12 待验收 |
-| M6-T5              | DONE  | 2026-12-02 | M6-T5  | P9 任务中心：进行中卡（current）+ 结果列表（原大小→新大小→省 X）+ 失败行「重试」+ 汇总行 + 清空已完成；`CompressTaskStore`（SharedPreferences + kotlinx-serialization 持久化，零新依赖，不增 Room 表）；Gallery 顶栏任务入口 + 路由。任务数据模型预留 SANITIZE 类型供 M7 复用。真机联动待验收 |
-| M6-T6              | DONE  | 2026-12-02 | M6-T6  | RAW 导出 JPG（D17）：`ExportJpg` 取 M3 内嵌最大预览 → 按 IFD0 Orientation 转正 → q90 重编码 → 方向回写 NORMAL；`previewSize()` 供弹窗明示分辨率（非 RAW 全分辨率，二期 LibRaw 升级）；P5 more_vert 菜单实装（RAW 项「导出为 JPG…」+ 分辨率明示，普通项「压缩…」复用批量启动器），Snackbar 反馈导出尺寸/文件名。真机 A7C ARW ~1616×1080 待验收 |
+| M6-T0              | ~~DONE~~ **已移除**（v1.5，留档） | 2026-12-02 | M6-T0 | **Gate 通过**：引入 `media3-transformer 1.5.1`（白名单内 D15），建 debug-only `TransformerSpikeActivity`（adb 广播式启动，输出写 app 内部 cache，观测 TAG=TransformerSpike）。小米 15 Ultra 真机：标准 H.264 源 3.30MB → H.264 输出 6.88MB，`onCompleted` 成功、elapsed≈4.8s → **硬件转码可用性 A10 验证通过，继续 M6 后续卡**。诊断记录：① 杜比视界源（`video/dolby-vision` 4K/60，48MB）报 `7001 Muxer error`；② 首轮输出写外部 app 专属目录失败，改内部 cache 后正常。**v1.5（2026-12-02 用户裁决）：压缩功能整体移除 → transformer 依赖出白名单与 build.gradle.kts，TransformerSpikeActivity 删除，A10 失效** |
+| M6-T1              | ~~DONE~~ **已移除**（v1.5，留档） | 2026-12-02 | M6-T1 | 图片管线：`QualityIterations` 纯算法 + `ImageCompressor`（Bitmap 降采样→方向矩阵→缩放→逐轮真编码逼近 targetSizeKb→ExifInterface 方向回写 NORMAL）；单测 9 项（`QualityIterationsTest`），全量 151/151。**v1.5：ImageCompressor/QualityIterations 及 QualityIterationsTest 随功能删除** |
+| M6-T2              | ~~DONE~~ **已移除→改名净化专用**（v1.5，留档） | 2026-12-02 | M6-T2 | 输出方式三态（D14）：`AppSettings` 扩 compressOutputMode/compressSaveLocation SharedPreferences 持久化；`CompressConfirmDialog`；`CompressOutputPolicy`（另存后缀/统一目录、覆盖模式原图进回收站可逆）；P8 设置页最小版。单测 4 项（`CompressOutputSettingsTest`）。同日走查纠正：弹窗只列覆盖/另存两项，`resolveMode` 兜底 ASK→SAVE_AS。**v1.5：压缩 UI 删除；三态策略改名 SanitizeOutputMode/SanitizeSaveLocation/SanitizeOutputPolicy 保留服务净化——prefs key（compress_output_mode/compress_save_location）与 store 串（ASK/OVERWRITE/SAVE_AS）不变保存量兼容；设置页「压缩」组改「净化」组；CompressOutputSettingsTest→SanitizeOutputSettingsTest** |
+| M6-T3              | ~~DONE~~ **已移除**（v1.5，留档） | 2026-12-02 | M6-T3 | P4c 压缩模板编辑器：`CompressTemplateRepository` 增 CRUD；`CompressTemplateValidation` 纯校验 + 单测 5 项；P4c 表单 + 路由。**v1.5：P4c 编辑器/路由 COMPRESS_TEMPLATE_EDITOR/CompressTemplate 实体+Dao/TemplateDraft/校验与 codec 测试/5 个平台 seed 整体删除；Room version 1→2 migration DROP TABLE compress_templates；P4 模板页双组改单组** |
+| M6-T4              | ~~DONE~~ **已移除→队列净化化**（v1.5，留档） | 2026-12-02 | M6-T4 | 视频队列：`VideoTranscoder`（Transformer 封装 + 杜比视界前置跳过）+ `CompressExecutor` + `CompressWorker`（HiltWorker 串行 + dataSync 前台通知 + 失败继续）；`CompressLaunchDialog`。**v1.5：VideoTranscoder/CompressExecutor/LaunchDialog 删除；CompressWorker→SanitizeWorker 仅保留 SANITIZE 分派（串行队列/通知/失败继续机制保留，CHANNEL_ID 值 "compress" 沿用）；media3-transformer 出依赖** |
+| M6-T5              | ~~DONE~~ **已移除→改名净化专用**（v1.5，留档） | 2026-12-02 | M6-T5 | P9 任务中心：进行中卡 + 结果列表 + 失败重试 + 汇总行 + 清空已完成；`CompressTaskStore`（SharedPreferences 持久化，不增 Room 表）；Gallery 顶栏任务入口 + 路由。**v1.5：CompressTask→SanitizeTask（删 TYPE_COMPRESS/templateId/templateName 字段）、CompressTaskStore→SanitizeTaskStore（prefs 文件名 myphoto_compress_tasks 不变，队列 JSON 残留 COMPRESS 任务读取过滤丢弃）；P9 改名「处理任务」仅展示净化结果行（清空历史队列）** |
+| M6-T6              | ~~DONE~~ **已移除**（v1.5，留档） | 2026-12-02 | M6-T6 | RAW 导出 JPG（D17）：`ExportJpg` 内嵌最大预览→转正→q90→方向回写；`previewSize()` 弹窗明示分辨率；P5 more 菜单实装。**v1.5：用户裁决与压缩同批移除——ExportJpg/ExportJpgSpikeActivity 删除，RAW 项 more 菜单仅留「元数据净化」禁用提示；二期 LibRaw 显影取代一期嵌入预览方案** |
 | M7-T1              | DONE  | 2026-12-02 | M7-T1  | 段级裁剪器：`JpegSegmentRewriter`（marker 流扫描，跳 FF00/FFD0-D7；APP1 三分支——Exif 替换为重建产物/GCamera XMP 保留/其余 DROP；APP2 全保留含 ICC+MPF；SOS 后熵编码扫描至 EOI；live 分支 EOI 后尾部 MP4 原样；畸形段防御：假 EOI/非法长度/越界/中途 SOI/无 SOS/无 EOI → MalformedJpegException 不产坏文件）+ `PngChunkRewriter`（保留 IHDR/PLTE/IDAT/IEND/tIME/iCCP/acTL/fcTL/fdAT，去 tEXt/iTXt/zTXt/eXIf/sBIT）+ `WebpChunkRewriter`（RIFF chunk 遍历，保留 VP8/VP8L/VP8X/ALPH/ICCP，去 EXIF/XMP）。单测：段重组/双头 SOI 修复/live 双路径/PNG 跨格式 ICC 口径回归 = 40 项 metadata 包全绿 |
 | M7-T2              | DONE  | 2026-12-02 | M7-T2  | APP1 白名单重建：`ExifRebuilder`（ExifFields 21 字段；readFields 用 AndroidX ExifInterface 读白名单；rebuild 内联/外存 TIFF 布局，IFD0+ExifIFD 链、tag 升序、值区 4 字节对齐；GPS/IFD1 按开关默认恒去——AndroidX API 不暴露原 GPS/IFD1 字节，方案书偏差记 §9.3；恒去 MakerNotes/Software/Artist）。真机 dirty3.jpg：重建 APP1 327B，13 个白名单字段双读一致（含 SubSec=123）、Orientation=6 保留、Software/Artist/GPS/缩略图/MakerNotes 全去除 |
 | M7-T3              | DONE  | 2026-12-02 | M7-T3  | 净化管线与入口：`SanitizePipeline`（格式分派 JPEG/PNG/WebP，RAW/HEIC/视频 UNSUPPORTED；live 分支判定 category=isLive；sanitizeCore 五步：白名单字段→内存净化字节→双重重读验证→removedSummary→三态落盘，失败保原文件不产半净产物）+ `SanitizeVerifier`（verifyJpeg 六层断言/verifyPng/verifyWebp/verifyLiveJpeg：metadata-extractor 目录级 + 字节级 marker 兜底 + AndroidX 字段逐一比对 + 像素/IDAT/VP8 逐字节 + 尾部 MP4 逐字节 + GCamera 标记仍在）+ `SegmentInventory`（基于 metadata-extractor 2.21.0：JPEG 段枚举按载荷分 Exif/XMP/GCamera/IPTC/C2PA/ICC/COM；PNG chunk 枚举；WebP 自研 RIFF 扫描——库无 chunk 级 API，§9.3 记能力边界）+ `MetadataSanitizeDialog`（检测摘要卡+开关+三态）+ 详情页 more/批量栏溢出入口 + AppSettings sanitizeKeepGps/Thumbnail 开关持久化。**真机 AC13 全链路通过**（spike + PC 第三方断言，详见 M7 测试清单）；真机回归修复 4 项（PNG iCCP 误删/GCamera 混合 APP1 文案口径/APP 序号 off-by-one/OTHER 段漏报移除预览） |
-| M7-T4              | DONE  | 2026-12-02 | M7-T4  | 批量队列与任务中心：`CompressWorker` 增 TYPE_SANITIZE 分派（复用串行队列 + dataSync 前台通知 + 失败记录继续 + 覆盖模式同步 updateSize）；`CompressTaskStore` 复用（type 字段 SANITIZE，不增 Room 表）；`GalleryViewModel.enqueueSanitizeBatch/enqueueSanitize`（不支持格式跳过计数提示）+ `DetailViewModel.openSanitize/confirmSanitize`（单张交互式弹窗不入队）。**真机 batch 模式端到端**：4 项入队→WorkManager 调度真实 CompressWorker 串行消费 4/4 SUCCESS；混入畸形 JPEG → FAILED 记录后继续；RAW 不入队；结果行 before/after/saved/removedSummary/error 齐备 |
+| M7-T4              | DONE  | 2026-12-02 | M7-T4  | 批量队列与任务中心：`CompressWorker` 增 TYPE_SANITIZE 分派（复用串行队列 + dataSync 前台通知 + 失败记录继续 + 覆盖模式同步 updateSize）；`CompressTaskStore` 复用（type 字段 SANITIZE，不增 Room 表）；`GalleryViewModel.enqueueSanitizeBatch/enqueueSanitize`（不支持格式跳过计数提示）+ `DetailViewModel.openSanitize/confirmSanitize`（单张交互式弹窗不入队）。**真机 batch 模式端到端**：4 项入队→WorkManager 调度真实 CompressWorker 串行消费 4/4 SUCCESS；混入畸形 JPEG → FAILED 记录后继续；RAW 不入队；结果行 before/after/saved/removedSummary/error 齐备。**v1.5（2026-12-02）：压缩功能整体移除后设施改名——CompressWorker→SanitizeWorker（删压缩分支）、CompressTaskStore→SanitizeTaskStore（prefs 文件名不变）、CompressTask→SanitizeTask（仅保留 SANITIZE 类型）；M7 净化行为零回归（重跑单测 209 项 + 真机 AC13 回归验证）** |
 | M7 附带            | DONE  | 2026-12-02 | M7-附  | 回收站目录迁移：方案书 §16.5 路径口径先改；`TrashRepository.trashDir()` 迁到 `/storage/emulated/0/MyPhoto/.trash/`（含 `.nomedia`，卸载应用不丢文件）；`MyPhotoApp` 启动时 IO 线程 `migrateLegacyTrash()`（旧 Android/media 目录逐文件 rename，同名冲突加时间戳，绝不覆盖，失败不阻塞启动，DB 行 path/parentDir 同步更新，结果记日志）。单测覆盖迁移逻辑；真机验证见 M7 测试清单 T-28 |
 
 **M1 真机验收：2026-12-01 完成，T-01~T-29 全项通过（测试清单 v1.1，含 T-07 三路替代核对）。**
@@ -242,7 +244,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | Room                                            | 2.6.1                                 |
 | Paging                                          | 3.3.5                                 |
 | Coil                                            | 3.0.4（core / compose / gif / video）   |
-| Media3                                          | 1.5.1                                 |
+| Media3                                          | 1.5.1（~~含 transformer~~ v1.5：transformer 随压缩功能移除出依赖，仅保留 exoplayer/ui） |
 | WorkManager                                     | 2.9.1                                 |
 | exifinterface                                   | 1.3.7                                 |
 | kotlinx-serialization                           | 1.7.3                                 |
@@ -268,7 +270,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-01 | M2-T2 | `companion object` 常量不能跨文件 `import Foo.BAR`（需 `Foo.Companion.BAR`）→ 页面直接引用 `TemplateViewModel.TAB_SIZE`；`Modifier.longPressDraggableHandle()` 只能在 `ReorderableItem` 内容 lambda（ReorderableCollectionItemScope）内调用 | 已解决 |
 | 2026-12-01 | M2-T2/T3 | 拖拽排序落库策略：`onMove` 同步改本地顺序（库要求 onMove 返回前列表已更新，否则拖拽项闪烁），排序请求经无界 Channel 串行落库；落库期间（pending>0）不应用 Room 回流，避免拖拽中列表回跳 | 已解决 |
 | 2026-12-01 | M2-T3 | 任务卡「移入回收站」在 M2 需可操作，而回收站核心归 M4-T1 → 先落 `TrashRepository.moveToTrash` 最小链路（同卷 rename + DB 标记），M4-T1 在其上补恢复/彻底删除/列表/保留期。**M4 完成前移入回收站的文件仅能从文件管理器（Android/media/com.chenxiao.myphoto/trash/）手动取回，真机验收多选时请勿选重要文件** | 已解决（2026-12-02 M4-T1 收口：恢复/彻底删除/清空/P7 列表落地，真机全链路通过） |
-| 2026-12-01 | M2-T4 | 方案书 §16.4 要求主页胶囊行显示两组 pinned 模板（前缀图标区分），但压缩模板在 M6 前无动作入口 → 本期仅显示大小筛选组 pinned，压缩组胶囊在 M6-T3（压缩动作可用）接入；未改文档，待用户裁决是否接受此分期 | 待裁决 |
+| 2026-12-01 | M2-T4 | 方案书 §16.4 要求主页胶囊行显示两组 pinned 模板（前缀图标区分），但压缩模板在 M6 前无动作入口 → 本期仅显示大小筛选组 pinned，压缩组胶囊在 M6-T3（压缩动作可用）接入；未改文档，待用户裁决是否接受此分期。**v1.5（2026-12-02）：压缩功能整体移除 → 压缩组胶囊永不接入，本分期裁决自动关闭（无需再裁决）** | 已关闭（v1.5 功能移除） |
 | 2026-12-01 | M2-T1（真机回归） | P2「全部 >35MB」结果仍为全部：操作符下拉把「大于」映射为 `sizeOp=null`（= 未启用自定义大小的哨兵值），输入数值后条件被构建器跳过 → 下拉改为 GE/LE/BETWEEN 三值；输入数值时若未显式选操作符自动置 GE。已补 `FilterRepositoryExecTest`（RawQuery 真执行）与 `FilterResultRouteArgsTest`（导航参数往返）证明数据层与解码链路正确 | 已解决（待用户复测） |
 | 2026-12-01 | M2-T1（真机回归） | 结果页可能先闪一屏「全部文件」：P3 VM 在模板规则尚未读出（null）时就构建了无模板条件的 Pager → 改为规则读出后再构建 Pager（loaded 标记），空态判定加 rulesReady 前置 | 已解决（待用户复测） |
 | 2026-12-01 | M2-T2（真机回归） | P4b 顶栏「取消/保存」被状态栏遮挡不可点：根导航对二级页面把顶部 inset 置 0 → 除详情页（沉浸式自处理）外所有页面统一应用 Scaffold 顶部 padding（P3/P4/P4b 同步修复） | 已解决（待用户复测） |
@@ -295,7 +297,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-02 | M4-T1（真机约束） | 用户要求测试不得删除 11/30 及之前的照片 → 真机验证全部用自制样本（`/tmp/raw_preview_check.jpg` 复制 4 份推到 `Pictures/MyPhotoM4/`，无 EXIF、日期为今天），验证后清理；DCIM/Pictures 文件数核对 4165→4163 仅少 2 个自制样本 | 已解决 |
 | 2026-12-02 | M4-T1（MediaStore 巡检） | M2 期间（无 scanFile）移入回收站的 3 张 12/1 截图在系统 MediaStore 留有 3 条陈旧行（id 2427–2429，`_data` 指向 trash 目录、文件已不存在；用户已手动取回原图，相册网格正常显示）。M4-T1 起 `scanFile` 已避免新增陈旧行。**用户裁决删除（2026-12-02）**：已 `content delete` MediaStore `_id` 91871–91873，3 张 19:04 的真实截图行未受影响。补记：这 3 行对应的 19:03:04/06/07 三张截图正是 M2 测试时移入回收站、随后卸载应用时随 `Android/media/<pkg>/` 一并丢失的文件（全盘无副本），即下一条「卸载丢回收站」的实例 | 已解决（已清理） |
 | 2026-12-02 | M4-T1（风险） | 方案书 §16.5 回收站目录位于 `Android/media/<pkg>/trash/`：**卸载应用时系统会连带删除该目录（含回收站内文件）**——本次换机卸载 0.3.0-M2 后目录已不存在即为例证。属方案书既定路径的已知代价（R4 之外的补充），APP 内无法规避；**用户裁决（2026-12-02）：改用非应用专属目录，与 M7 元数据净化一起实施**（见 §7 M7 附带项；届时先改方案书 §16.5 再改代码，含旧目录迁移）。M7 前测试清单继续写明「卸载前先清空或取回回收站文件」 | 已裁决（排期 M7） |
-| 2026-12-02 | M4-T2 | 方案书 §14 设置存储写 DataStore Preferences，但 DataStore 不在任务书 §3.1 白名单且本机离线无 Gradle 缓存 → 保留期先用 `AppSettings`（SharedPreferences，可替换实现），**未新增依赖**；M8-T2 设置页统一时若要改 DataStore 需先走 §0.5 阻塞流程并迁移该键（`myphoto_settings` / `trash_retention_days`） | 待裁决 |
+| 2026-12-02 | M4-T2 | 方案书 §14 设置存储写 DataStore Preferences，但 DataStore 不在任务书 §3.1 白名单且本机离线无 Gradle 缓存 → 保留期先用 `AppSettings`（SharedPreferences，可替换实现），**未新增依赖**；M8-T2 设置页统一时若要改 DataStore 需先走 §0.5 阻塞流程并迁移该键（`myphoto_settings` / `trash_retention_days`）。**v1.5 口径落定**：方案书 v1.4 §14 已更正为「设置存储=SharedPreferences（AppSettings）」——DataStore 不在白名单且无迁移必要，本条裁决关闭，M8-T2 按 SharedPreferences 口径实施 | 已关闭（v1.5 方案书 v1.4 更正） |
 | 2026-12-02 | M4-T2 | UI 规格 P7 横幅「修改」写「→ P8 滚动到保留期项」，P8 设置页归 M8-T2 → 本期在 P7 内弹 7/30/90/永久 单选对话框（与 P8「单选对话框」交互一致，同一设置源），M8-T2 实装 P8 时复用 `AppSettings.retentionDays` 并把横幅改为跳转；未改文档 | 偏差记录（待 M8-T2 收口） |
 | 2026-12-02 | M4-T2 | 任务书 M4-T2 DoD「改短保留期可观察到删除通知」真机无法等真实保留期 → debug 包 P7 溢出菜单加两项「调试：最早项回拨 5 天（临期）/ 9 天（到期）」（`FLAG_DEBUGGABLE` 判定，release 不显示），仅改 trashedAt 后触发即时检查；正式包无此入口 | 已解决（工具性偏差，不影响用户口径） |
 | 2026-12-02 | M4-T2（真机） | ① 移入回收站时小米系统弹「提示：照片和视频被删除」通知：纯 `adb mv` 把文件移出 Pictures 同样触发（系统对媒体目录的 FileObserver 行为），非本 APP `scanFile` 所致，不影响功能；② 移入回收站不会在小米「最近删除」留下副本（4 个样本中仅被 `adb rm` 删除的那个出现 `.globalTrash` 副本）；③ POST_NOTIFICATIONS 在回收站首次有文件时请求一次（小米弹窗「始终允许」），拒绝则通知静默跳过、保留期清理照常 | 已解决（记录） |
@@ -310,6 +312,8 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-02 | M7-T1（库能力边界） | metadata-extractor 2.21.0 对 WebP 仅暴露 WebpDirectory 宽高/Alpha/动画 4 个 tag，**无 chunk 级公开枚举 API** → WebP 检测摘要用自研 RIFF chunk 扫描（只读 chunk 头不读大数据），方案书 §16.9 检测侧记录此边界；PNG 用库 PngChunkReader 全枚举（实证可用）、JPEG 用 JpegSegmentReader（APP0..APPF+COM） | 已解决（§9.3 方案书同步记录） |
 | 2026-12-02 | M7-T2（实现口径） | ① IFD1 缩略图恒去：AndroidX ExifInterface API 不暴露原缩略图字节，无法「按开关保留原字节」→ keepThumbnail 语义=接口预留，开关打开仍去除（方案书 §16.9 开关默认去除，偏差记录待二期 libexiv2 补全）；② keepGps 同理——重建器不从原文件提取 GPS 字节（防位置信息回带），开关打开仍去除；③ AndroidX 1.3.7 只读行为：RATIONAL tag getAttribute 返回 Double 字符串化形态（"0.016666666666666666"），ExifRebuilder 以 BigDecimal 级精确十进制展开转分数编码，误差 <1e-17，重读数值一致；④ Orientation 合成：文件无 Orientation tag 时 AndroidX getAttributeInt 返回 0（ORIENTATION_UNDEFINED），readFields 不参与 hasAny 判定，产物不写该 tag 属正常 | 已说明（偏差记录，方案书 §16.9 白名单语义不变） |
 | 2026-12-02 | M7-T1（PNG 签名坑） | metadata-extractor PngChunkReader 严格校验 PNG 签名 89 50 4E 47 0D 0A 1A 0A——合成样本曾误写首字节 0x8A 致库抛异常（「库坏了」假象）；修复样本生成器后正常。生产文件不受影响 | 已解决（样本合成器修复） |
+| 2026-12-02 | 用户裁决（压缩移除） | 老板指令「算了，把压缩功能给去了吧。还有发布压缩的模板。」→ **压缩功能整体移除**（方案书 v1.4 / UI 规格 v1.5 / 任务书 v1.5 同步先行）。范围裁决三问：① 共享设施（被 M7 净化复用）→ 保留+改名净化专用（SanitizeOutputPolicy/SanitizeOutputMode/SanitizeSaveLocation/SanitizeTask/SanitizeTaskStore/SanitizeWorker，净化行为零回归）；② RAW 导出 JPG（ExportJpg）→ 一并移除；③ 历史压缩任务记录 → 清空队列+只留净化行（任务中心改展示净化结果行）。**改名映射与存量兼容口径**：类名全改但 prefs key（compress_output_mode/compress_save_location）、队列 prefs 文件名（myphoto_compress_tasks）、通知渠道 id（compress）不变保存量兼容；store 串 ASK/OVERWRITE/SAVE_AS 不变；队列 JSON 残留 COMPRESS 任务读取时过滤丢弃。Room v1 无迁移原则的既定例外：version 1→2 + Migration(1,2) DROP TABLE compress_templates。依赖：media3-transformer 出白名单与 build.gradle.kts（仅压缩视频用；exoplayer/ui 保留服务视频播放）。AC11/AC12 作废（有效 AC 11 条）；AC13 口径改为「输出三态行为（每次询问默认/覆盖/另存，覆盖=原图进回收站可逆）」；M8 范围收窄（旋转视频分辨率归一化随 AC12 关闭）。压缩弹窗闪退问题随功能移除消解，不再追查；微信朋友圈模板口径调整（此前已暂停）随压缩模板移除而关闭 | 已执行（文档侧 v1.4/v1.5/v1.5 归档 6e65f5b/40a0dc2；代码侧随 M8 前置实施） |
+| 2026-12-02 | M6 压缩移除（实施记录） | 代码侧整体移除清单：删 `media/compress/{ImageCompressor,VideoTranscoder,CompressExecutor,QualityIterations,ExportJpg}.kt`、`data/db/{CompressTemplate,CompressTemplateDao}.kt`、`data/template/{CompressTemplateValidation,TemplateDraft}.kt`、`ui/components/{CompressConfirmDialog,CompressLaunchDialog,CompressLaunchViewModel}.kt`、`ui/template/CompressTemplateEditor*`、debug spike {ImageCompress,Transformer,ExportJpg}SpikeActivity；MyPhotoDatabase version 1→2 + Migration(1,2) DROP compress_templates；build.gradle.kts 与 libs.versions.toml 去 media3-transformer。共享设施改名：CompressOutputPolicy→data/sanitize/SanitizeOutputPolicy（`_compressed`→`_sanitized`、`MyPhotoCompressed`→`MyPhotoSanitized`）；CompressOutputMode→SanitizeOutputMode；CompressSaveLocation→SanitizeSaveLocation；CompressTask→SanitizeTask（删 TYPE_COMPRESS/templateId/templateName）；CompressTaskStore→SanitizeTaskStore（prefs 文件名不变）；CompressWorker→SanitizeWorker（删压缩分支与 executor/templateRepository 注入，CHANNEL_ID 值保留 "compress"）。消费方五屏适配（Gallery/Detail/Tasks/Template/Settings）+ BatchActionBar 去 actions 参数。测试清理：CompressOutputSettingsTest→SanitizeOutputSettingsTest、CompressTaskStoreTest→SanitizeTaskStoreTest、删 QualityIterationsTest/CompressTemplateValidationTest/TemplateDraftCodecTest、TemplateRepositoryTest/DatabaseSeedTest 去压缩组 | 实施中（见 §9.1 代码 commit） |
 | 2026-12-02 | M7-T3（真机回归修复 4 项） | ① **PNG iCCP 误删**（真机发现）：真机 PNG 净化 saved=327B 实为删了内嵌 ICC → 显示偏色风险，与 JPEG APP2(ICC)/WebP ICCP 保留口径冲突。PngChunkRewriter/SanitizeVerifier/SanitizePipeline 三处同步加 iCCP 保留 + 单测回归，复验 saved=16B（仅 sBIT 去除）；② **GCamera 混合 APP1 文案口径**：小米 live 图混合 APP1 以 Adobe XMP 命名空间开头但内含 GCamera: 标记，rewriter 按 live 分支保留它，但 SegmentInventory 把它分类为 XMP → REMOVED 谎报「移除 XMP」与实际不符。修复：inventory 增 isGCameraPayload 判定（与 rewriter/verifier 同口径，全载荷扫描），分类为「GCamera live 标记」不进移除清单；③ **APP 序号 off-by-one**：inventory `appNum = byteValue - 0xE0 + 1` 致 APP3 显示为 APP4（真机样本无 APP3/APP4 未暴露，构造样本单测暴露）→ 去 +1；④ **OTHER 段漏报移除预览**：buildRemovedSummary 的 OTHER 分支兜底 null 吞掉了 rewriter 实际 DROP 的 APP3/APP4/APP14 Adobe 等 → 兜底改为输出 label（GCamera 与 ICC 类豁免） | 已修复（单测 209/209 + 真机复验） |
 | 2026-12-02 | M7-T3（live 图结构实证） | 小米 MVIMG 字节级结构（真机样本 7.76MB）：头部 = Exif APP1(大端 TIFF) + APP3 ALGO_COMMON(46KB) + APP4 XIAOMI_CUSTOMIZE(605B, 含水印/设备 JSON) + **混合 APP1(Adobe XMP 命名空间 + GCamera 标记共存同一载荷 1381B)** + APP2 ICC + APP3 OISINFO + APP2 MPF → DQT/SOF0/DHT/SOS → 熵编码区 → 首个 EOI → 尾部 = FFD8 + XMP APP1 + MP4（GCAMERA_CONTAINER）。JpegSegmentRewriter 双路径正确性：头部混合 APP1 由 isGCameraXmp 命中保留；EOI 后尾部由 keepLiveXmp 分支原样保留。**已知行为**：APP3/APP4 小米专有段按方案书 §16.9 白名单字面口径去除（APP4 含设备/水印信息，本应净化）；系统相册对净化产物的 live 动态识别依赖 APP3/APP4 的可能性待用户走查（T-12），最坏退化为静态图显示，文件不坏 | 已记录（T-12 待用户走查） |
 | 2026-12-02 | M7 附带（回收站迁移） | 迁移实现：`MyPhotoApp.onCreate` IO 线程调 `TrashRepository.migrateLegacyTrash()`（旧目录 Android/media/<pkg>/trash → 新目录 /storage/emulated/0/MyPhoto/.trash，逐文件 ATOMIC_MOVE，同名冲突加时间戳绝不覆盖，DB 行 path/parentDir 同步更新，失败不阻塞启动，重复调用幂等，旧目录空后删除）。真机验证：构造旧目录样本 → 冷启动 → logcat「成功 1 项，失败 0 项」→ 文件出现在新目录、旧目录删除。**注意**：新目录在共享存储根，卸载应用不丢文件（裁决目标达成）；`.nomedia` + 扫描器「.」开头目录 SKIP_SUBTREE 保证 R4（系统相册不可见）仍成立 | 已解决（真机验证） |
@@ -329,15 +333,15 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | AC10（EXIF 面板） | 阶段通过（M3，2026-12-02 adb 真机） | 小米 JPG：机型/焦距 8.7mm（等效 46mm）/F1.63/1/8/ISO 1250/−2 EV/白平衡/闪光灯/时间/文件信息/位置折叠态；A7C ARW：ILCE-7C/E 28-200mm/97mm/F5.6/1/100/ISO 200 |
 | AC5（回收站全链路无数据丢失） | 阶段通过（M4，2026-12-02 adb 真机，自制样本） | 移入 → P7 列表 → 恢复：文件回原路径、mtime 保留、系统媒体库行恢复（content query id 2439）；3 项批量恢复全部回位；彻底删除 / 清空后文件与行均消失；回收站目录含 `.nomedia`（系统相册不可见）；保留期：改 7 天 + 调试回拨 → 临期提醒通知（id 1002）与到期删除通知（id 1003）均观察到，永久模式下回拨 9 天不删除；单测 TrashRepositoryTest 12 + TrashRetentionTest 6；用户文件零变化（DCIM/Pictures 4160 项核对） |
 | AC9（统计中心·拍摄分析） | 真机通过（M5，2026-12-02 adb 走查 + 单测 142/142） | 焦段 7 柱合计 2,432 == 文件总数（28/724/327/379/466/11/497），NULL/空串归 UNKNOWN；机型 Top5+其他合计 2,432、百分比 100%；数量/占用空间双维度柱顶与图例同步换算（长焦 466↔4.0 GB、SONY 526↔5.5 GB）。下钻逐条 sqlite 核对：RAW 4、文件夹 1,639、长焦 466、未知 497、SONY 526、其他 9；P2 广角 chip 724 一致。深浅色图表可读、logcat FATAL 0；5 万行聚合 112ms。证据：`MyPhoto-M5测试清单.md` v1.1 + `/tmp/m5-stats-{fixed2,bytes,dark}.png` |
-| AC11（图片压缩全链路） | 真机通过（M6，2026-12-02，单测 166/166） | 7.5MB JPG 按「小红书」模板（宽1080/≤1500KB）压缩 → 1080×1440 / 282KB；EXIF 方向回写 NORMAL + software 标记；输出三态/另存位置持久化 4 项单测；覆盖模式原图进回收站（M4 已真机验证可逆）。证据：测试清单 v1.0 T-03~T-06 |
-| AC12（视频压缩与任务队列） | 部分通过（M6，2026-12-02） | Transformer 真机硬件转码 Gate 通过；串行队列 + 失败记录继续 + Worker 前台通知 + UI 不阻塞真机验证（valid SUCCESS → bad FAILED 不中断）；真机发现并修复「Transformer 错线程」bug（改 Dispatchers.Main 构建）。**未达标项**：抖音模板 1080×1920，带旋转源（1440×3200）转码后显示 1920×864——缩放生效但旋转方向与目标不一致，已记 §9.3 待 M8 调优；码率/播放/队列本身正常。证据：测试清单 v1.0 T-09~T-12 |
+| AC11（图片压缩全链路） | ~~真机通过（M6，2026-12-02，单测 166/166）~~ **作废（v1.5，2026-12-02 用户裁决压缩功能整体移除）** | 7.5MB JPG 按「小红书」模板（宽1080/≤1500KB）压缩 → 1080×1440 / 282KB；EXIF 方向回写 NORMAL + software 标记；输出三态/另存位置持久化 4 项单测；覆盖模式原图进回收站（M4 已真机验证可逆）。证据：测试清单 v1.0 T-03~T-06。**作废说明**：压缩引擎/发布模板整体删除；三态输出策略保留服务净化（AC13 口径吸收） |
+| AC12（视频压缩与任务队列） | ~~部分通过（M6，2026-12-02）~~ **作废（v1.5）** | Transformer 真机硬件转码 Gate 通过；串行队列 + 失败记录继续 + Worker 前台通知 + UI 不阻塞真机验证（valid SUCCESS → bad FAILED 不中断）；真机发现并修复「Transformer 错线程」bug（改 Dispatchers.Main 构建）。**未达标项**：抖音模板 1080×1920，带旋转源（1440×3200）转码后显示 1920×864——缩放生效但旋转方向与目标不一致，已记 §9.3 待 M8 调优；码率/播放/队列本身正常。证据：测试清单 v1.0 T-09~T-12。**作废说明**：视频压缩随功能移除，Transformer 出依赖；串行队列机制保留服务净化批量（SanitizeWorker）；「旋转视频分辨率归一化」M8 调优项随 AC12 关闭 |
 | AC13（净化全链路） | **真机通过（M7，2026-12-02，单测 209/209）** | 污染样本（合成 dirty3.jpg 含 XMP/IPTC/C2PA(APP11)/COM/Adobe(APP14)/缩略图/GPS/MakerNotes/Software + 真机 MVIMG live 图 + 合成 PNG/WebP）三格式净化：①**双重重读断言**（metadata-extractor 2.21.0 目录级 + 字节级 marker 兜底 + AndroidX ExifInterface 字段逐一比对 + PC 端第三方断言工具 ALL PASS）——非白名单段/字段全消失、13 个白名单拍摄字段全保留（含 SubSec）、Orientation=6 保留、ICC 保留（JPEG APP2/PNG iCCP/WebP ICCP 同口径）、像素/IDAT/VP8 逐字节零改动；②live 分支：GCamera XMP 混合 APP1 保留 + 尾部 MP4 逐字节一致 + MotionPhotoParser 解析口径「长度/尾距/format」三一致（LIVE-TASK-OK）；③三态输出 SAVE_AS 真机落盘、OVERWRITE 复用 M6 机制（单测+代码）、ASK 兜底 SAVE_AS；④批量队列：真实 WorkManager + CompressWorker 串行 4/4 SUCCESS、畸形项 FAILED 记录后继续、RAW 不入队、结果行数据齐备；⑤RAW/DNG/HEIC dispatch=UNSUPPORTED + UI 跳过提示；⑥附带项：回收站目录迁移真机通过（旧目录样本迁入 MyPhoto/.trash + 旧目录删除）。**真机回归修复 4 项**（PNG iCCP 误删/GCamera 文案口径/APP 序号 off-by-one/OTHER 漏报预览，见 §9.3）。**待用户走查**：UI 弹窗与入口（详情页 more/批量栏溢出）、系统相册对净化 live 图的动态识别（T-12，APP3/APP4 按白名单字面口径去除）。证据：`MyPhoto-M7测试清单.md` v1.0（T-01~T-33）+ debug-only SanitizeSpikeActivity 日志（TAG=SanitizeSpike） |
 
 ## 10. 变更管理与二期占位
 
 - 需求变更流程：用户提出 → 先改《需求确凿书与技术方案》→ 再同步本任务书任务卡 → 台账记变更。AI 不得反向操作。
-- 二期（编辑/LUT/LibRaw/系数表/CRF 视频档）不在本任务书范围；一期 AC 全过后由用户另行立项。
-- 方案书 §10 风险表 R1–R12 与本文件 §8 触发点联动，开发时对照执行。
+- 二期（编辑/LUT/LibRaw/系数表/~~CRF 视频档~~〔v1.5：随压缩移除，ffmpegkit-maintained 备选退役〕）不在本任务书范围；一期 AC 全过后由用户另行立项。**二期补充（v1.5）**：metadata-extractor MakerNotes 显示、libexiv2 全量读写（方案书 v1.4 §4 机动项）；LibRaw 显影取代一期 RAW 嵌入预览方案。
+- 方案书 §10 风险表 R1–R12（~~R9/R10/R12 失效~~ v1.5）与本文件 §8 触发点联动，开发时对照执行。
 
 ---
 
