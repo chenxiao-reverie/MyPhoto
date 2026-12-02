@@ -16,6 +16,7 @@ abstract class MyPhotoDatabase : RoomDatabase() {
     abstract fun mediaDao(): MediaDao
     abstract fun sizeTemplateDao(): SizeTemplateDao
     abstract fun compressTemplateDao(): CompressTemplateDao
+    abstract fun statsDao(): StatsDao
 
     companion object {
         const val NAME = "myphoto.db"

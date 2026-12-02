@@ -7,6 +7,7 @@ import com.chenxiao.myphoto.data.db.MyPhotoDatabase
 import com.chenxiao.myphoto.data.db.CompressTemplateDao
 import com.chenxiao.myphoto.data.db.MediaDao
 import com.chenxiao.myphoto.data.db.SizeTemplateDao
+import com.chenxiao.myphoto.data.db.StatsDao
 import com.chenxiao.myphoto.data.settings.AppSettings
 import com.chenxiao.myphoto.data.settings.SharedPrefsAppSettings
 import com.chenxiao.myphoto.data.trash.SystemTrashNotifier
@@ -37,6 +38,9 @@ object DataModule {
 
     @Provides
     fun provideCompressTemplateDao(db: MyPhotoDatabase): CompressTemplateDao = db.compressTemplateDao()
+
+    @Provides
+    fun provideStatsDao(db: MyPhotoDatabase): StatsDao = db.statsDao()
 
     @Provides
     @Singleton
