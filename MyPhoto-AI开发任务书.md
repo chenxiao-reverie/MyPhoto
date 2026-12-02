@@ -206,7 +206,8 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 
 **M1 真机验收：2026-12-01 完成，T-01~T-29 全项通过（测试清单 v1.1，含 T-07 三路替代核对）。**
 **M2 真机验收：2026-12-01 完成（测试清单 v1.0 走查 + adb 驱动抽查）。遗留 1 项崩溃类问题已定位待合入修复，见 §9.3 RawQuery 悬空参数。**
-**M3 真机验收：2026-12-02 adb 自动冒烟通过（测试清单 v1.1：18 项 ✓、1 项部分、13 项待用户手动走查；全量单测 113/113）。回归轮（同日 11:30–11:45，测试清单 v1.2）：用户反馈「位置展开跳回顶部」「返回过渡不自然」已修复并录屏验证；小米 DNG 2/2 补验通过。遗留：覆盖安装因换机签名不一致未能验证（T-01，下次发版验）。**
+**M3 真机验收：2026-12-02 adb 自动冒烟通过（测试清单 v1.1：18 项 ✓、1 项部分、13 项待用户手动走查；全量单测 113/113）。回归轮（同日 11:30–11:45，测试清单 v1.2）：用户反馈「位置展开跳回顶部」「返回过渡不自然」已修复并录屏验证；小米 DNG 2/2 补验通过。遗留：覆盖安装因换机签名不一致未能验证（T-01，下次发版验）。**→ T-01 已于 M4 验收补验通过（同机 debug key 覆盖 0.3.0-M3 → M4，索引不丢）。**
+**M4 真机验收：2026-12-02 adb 自动冒烟通过（测试清单 v1.0：T-01~T-25、T-27、T-28 ✓，T-07/T-12/T-14 由单测覆盖；全量单测 127/127）。AC5 全链路无数据丢失 + T2 DoD「改短保留期可观察到删除通知」均通过；全部用自制样本，用户文件零变化（11/30 8 项、12/1 3 项、12/2 7 项前后一致）。待用户走查：测试清单 §5。**
 
 ### 9.2 版本锁定记录（M1-T1 填写）
 
@@ -263,7 +264,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-02 | M3-T4 | `androidx.media3.ui.PlayerView` 自行消费横向触摸，放在 Compose `HorizontalPager` 内会导致视频页无法左右翻页 → `PagerFriendlyPlayerView` 重写 `onTouchEvent`，横向拖动交给父 Pager，纵向/点击仍触发控制器显隐。真机播放中左右滑翻页通过 | 已解决（真机验证） |
 | 2026-12-02 | M3-T4 | 竖拍视频 MediaStore 宽高未按旋转对调（`METADATA_KEY_VIDEO_ROTATION` 为 90/270 时 width/height 需互换）→ 扫描器入库时对调；P3 行「1008 × 1344」正确 | 已解决（真机验证） |
 | 2026-12-02 | M3-T4（真机） | 手机在库视频为 0（仅有 9 个视频且全在 `DCIM/.globalTrash/`，不在 MediaStore）→ 把动态照片切出的真实 MP4 临时推到 `DCIM/Camera/MyPhoto_M3_video_test.mp4` 并广播扫描，验证 T-18/T-20/T-21/T-31 后 `content delete` + rm 清除，MediaStore 查无 | 已解决（验证后清理） |
-| 2026-12-02 | M3-T1（真机安装） | 覆盖安装失败 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`：手机上 M2 包由另一台电脑的 debug keystore 签名（证书 SHA-256 `c3774a53…`），本机 `~/.android/debug.keystore` 为 `72bf0f7f…`，无原钥匙 → **用户卸载旧包后全新安装 0.3.0-M3**；全新安装后先用 `appops set … MANAGE_EXTERNAL_STORAGE allow` 授权再重扫（2,426 项）。**T-01「覆盖安装索引不丢」本轮未能验证** | 已解决（T-01 待下次发版验证） |
+| 2026-12-02 | M3-T1（真机安装） | 覆盖安装失败 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`：手机上 M2 包由另一台电脑的 debug keystore 签名（证书 SHA-256 `c3774a53…`），本机 `~/.android/debug.keystore` 为 `72bf0f7f…`，无原钥匙 → **用户卸载旧包后全新安装 0.3.0-M3**；全新安装后先用 `appops set … MANAGE_EXTERNAL_STORAGE allow` 授权再重扫（2,426 项）。**T-01「覆盖安装索引不丢」本轮未能验证** | 已解决（T-01 于 2026-12-02 M4 验收补验通过：同机 debug key `adb install -r` 覆盖 0.3.0-M3 → M4，启动即有网格、无需重扫） |
 | 2026-12-02 | M3-T5 | `ExifInterface` 白平衡常量（`WHITE_BALANCE_AUTO` 等）为 Short 而非 Int，`when` 匹配需统一类型；闪光灯按位解释（触发/未触发/强制/抑制）格式化为「强制闪光（未触发）」；镜头字段为空显示「—」 | 已解决 |
 | 2026-12-02 | M3（编译坑） | ① KDoc 内写 `video/*` 会被当成注释结束 → 改写措辞；② `object` 内不能再写 `companion object`；③ Coil 3.0.4 `Fetcher` 签名为 `ImageSource`（非 `key: Any`）；④ JUnit 4.12 `assertArrayEquals` 无 range 重载 → `copyOfRange`；⑤ 同一测试内两次 `fileOf` 同名文件冲突 → 传 name 参数 | 已解决 |
 | 2026-12-02 | M3-T1（DoD） | DoD 要求「小米 DNG」验证，首轮手机无 DNG 样本 → 用户补拍专业模式 DNG 2 个（`DCIM/Camera/Raw/`）后 `RawSamplesSpikeTest` 2/2：4096×3072、offset 7030916 / 7540936、viaFallback=false、Orientation=6 注入；真机网格/详情竖向正确。DNG 的 EXIF 只含 Make/Model（小米 DNG 不写标准拍摄参数，macOS ImageIO 读数一致）→ 面板焦距等显示「—」属数据事实 | 已解决（真机验证） |
@@ -291,7 +292,8 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | AC4（live 识别与播放） | 阶段通过（M3，2026-12-02 adb 真机） | `LiveSamplesSpikeTest` 7/7 动态识别（6 GCAMERA_CONTAINER + 1 MICROVIDEO，offset == ftyp 真值）、5/5 普通 JPG 零误判；详情页 LIVE 徽标 + ▶ → 圆角卡片播放 → 播完回静帧；cache/live_video mp4 2506924 字节 = Item:Length |
 | AC6（视频播放） | 阶段通过（M3，2026-12-02 adb 真机，临时样本） | 手机无在库视频，用动态照片切出的真实 MP4 临时入库验证：自动播放、控制器、播放中左右翻页、竖屏 1008×1344；验证后已删除。**用户自拍视频后请复测 T-18/T-19** |
 | AC10（EXIF 面板） | 阶段通过（M3，2026-12-02 adb 真机） | 小米 JPG：机型/焦距 8.7mm（等效 46mm）/F1.63/1/8/ISO 1250/−2 EV/白平衡/闪光灯/时间/文件信息/位置折叠态；A7C ARW：ILCE-7C/E 28-200mm/97mm/F5.6/1/100/ISO 200 |
-| AC5、AC9、AC11、AC12 | 待验收（M4–M6 对应卡） | — |
+| AC5（回收站全链路无数据丢失） | 阶段通过（M4，2026-12-02 adb 真机，自制样本） | 移入 → P7 列表 → 恢复：文件回原路径、mtime 保留、系统媒体库行恢复（content query id 2439）；3 项批量恢复全部回位；彻底删除 / 清空后文件与行均消失；回收站目录含 `.nomedia`（系统相册不可见）；保留期：改 7 天 + 调试回拨 → 临期提醒通知（id 1002）与到期删除通知（id 1003）均观察到，永久模式下回拨 9 天不删除；单测 TrashRepositoryTest 12 + TrashRetentionTest 6；用户文件零变化（DCIM/Pictures 4160 项核对） |
+| AC9、AC11、AC12 | 待验收（M5–M6 对应卡） | — |
 
 ## 10. 变更管理与二期占位
 
