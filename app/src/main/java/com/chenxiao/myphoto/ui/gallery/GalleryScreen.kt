@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items as lazyRowItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Settings
@@ -46,8 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -55,13 +52,13 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
-import coil3.compose.AsyncImage
 import com.chenxiao.myphoto.data.db.Categories
 import com.chenxiao.myphoto.data.db.MediaItem
 import com.chenxiao.myphoto.ui.components.BatchActionBar
 import com.chenxiao.myphoto.ui.components.BatchAccentButton
 import com.chenxiao.myphoto.ui.components.BatchDangerButton
 import com.chenxiao.myphoto.ui.components.EmptyState
+import com.chenxiao.myphoto.ui.components.MediaThumbnail
 import com.chenxiao.myphoto.ui.components.PermissionGate
 import com.chenxiao.myphoto.ui.components.ScanProgressBar
 import com.chenxiao.myphoto.ui.components.MyPhotoSnackbarHost
@@ -74,7 +71,6 @@ import com.chenxiao.myphoto.ui.theme.ShapeTokens
 import com.chenxiao.myphoto.ui.theme.SpacingTokens
 import com.chenxiao.myphoto.ui.theme.TypeTokens
 import com.chenxiao.myphoto.ui.theme.myPhoto
-import java.io.File
 import java.util.Locale
 
 /**
@@ -447,7 +443,6 @@ fun MediaGridCell(
     onLongClick: (() -> Unit)? = null
 ) {
     val ink = myPhoto()
-    val context = LocalContext.current
     Box(
         modifier = Modifier
             .aspectRatio(1f)
@@ -458,26 +453,8 @@ fun MediaGridCell(
                 onLongClick = onLongClick
             )
     ) {
-        if (item.category == Categories.RAW) {
-            // M1-T5：RAW 嵌入预览 M3 接入（RawPreviewExtractor）；先占位图标
-            Icon(
-                imageVector = Icons.Outlined.Image,
-                contentDescription = null,
-                tint = ink.textSecondary,
-                modifier = Modifier
-                    .size(28.dp)
-                    .align(Alignment.Center)
-            )
-        } else {
-            AsyncImage(
-                model = coil3.request.ImageRequest.Builder(context)
-                    .data(File(item.path))
-                    .build(),
-                contentDescription = item.fileName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+        // RAW 走内嵌预览（M3-T1 RawPreviewFetcher）；提取失败降级占位图标（UI 规格 §6）
+        MediaThumbnail(item = item, modifier = Modifier.fillMaxSize())
         // 左下 LIVE 角标（badgeBg 永远深底白字）
         if (item.isLive) {
             GridBadge(

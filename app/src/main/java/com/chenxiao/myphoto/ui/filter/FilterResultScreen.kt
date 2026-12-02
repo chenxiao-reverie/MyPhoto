@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.items as lazyItems
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material.icons.outlined.SearchOff
@@ -44,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,7 +51,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
-import coil3.compose.AsyncImage
 import com.chenxiao.myphoto.data.db.Categories
 import com.chenxiao.myphoto.data.db.MediaItem
 import com.chenxiao.myphoto.data.filter.FilterSorts
@@ -62,6 +59,7 @@ import com.chenxiao.myphoto.ui.components.BatchActionBar
 import com.chenxiao.myphoto.ui.components.BatchAccentButton
 import com.chenxiao.myphoto.ui.components.BatchDangerButton
 import com.chenxiao.myphoto.ui.components.EmptyState
+import com.chenxiao.myphoto.ui.components.MediaThumbnail
 import com.chenxiao.myphoto.ui.components.MyPhotoSnackbarHost
 import com.chenxiao.myphoto.ui.components.SelectionCircle
 import com.chenxiao.myphoto.ui.gallery.MediaGridCell
@@ -72,7 +70,6 @@ import com.chenxiao.myphoto.ui.theme.ShapeTokens
 import com.chenxiao.myphoto.ui.theme.SpacingTokens
 import com.chenxiao.myphoto.ui.theme.TypeTokens
 import com.chenxiao.myphoto.ui.theme.myPhoto
-import java.io.File
 
 /**
  * P3 筛选结果页（UI 规格 §4.P3，P2 与 P6 下钻共用）：
@@ -317,7 +314,6 @@ private fun ResultListRow(
     onToggleSelect: () -> Unit
 ) {
     val ink = myPhoto()
-    val context = LocalContext.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -335,33 +331,13 @@ private fun ResultListRow(
             SelectionCircle(selected = selected)
             Spacer(Modifier.width(12.dp))
         }
-        if (item.category == Categories.RAW) {
-            Box(
-                modifier = Modifier
-                    .size(GridTokens.listThumb)
-                    .clip(ShapeTokens.thumb)
-                    .background(ink.outline),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Outlined.Image,
-                    contentDescription = null,
-                    tint = ink.textSecondary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        } else {
-            AsyncImage(
-                model = coil3.request.ImageRequest.Builder(context)
-                    .data(File(item.path))
-                    .build(),
-                contentDescription = item.fileName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(GridTokens.listThumb)
-                    .clip(ShapeTokens.thumb)
-            )
-        }
+        // RAW 走内嵌预览（M3-T1）；提取失败降级占位图标
+        MediaThumbnail(
+            item = item,
+            modifier = Modifier
+                .size(GridTokens.listThumb)
+                .clip(ShapeTokens.thumb)
+        )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
