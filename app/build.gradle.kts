@@ -104,6 +104,7 @@ dependencies {
     // Media3
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui)
+    implementation(libs.androidx.media3.transformer) // M6-T4 视频转码（D15）
 
     // WorkManager
     implementation(libs.androidx.work.runtime)

@@ -76,7 +76,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M3 格式+EXIF | T1 RAW 预览 spike · T2 live 识别 spike · T3 live 播放 · T4 视频 · T5 EXIF 面板                        | 全部 DONE（adb 真机冒烟 + 用户走查回归轮通过；手动走查余项见测试清单 v1.2） |
 | M4 回收站     | T1 回收站核心 · T2 保留期 Worker                                                                    | 全部 DONE（adb 真机全链路通过，含保留期「改短可观察删除通知」DoD） |
 | M5 统计中心    | T1 统计聚合 · T2 图表自绘 · T3 下钻与焦段筛选                                                              | 全部 DONE（单测 142/142 + adb 真机走查通过） |
-| M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | 全部 TODO |
+| M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | T0 DONE（Gate 通过，T1~T6 TODO） |
 | M7 元数据净化 | T1 段级裁剪器 · T2 APP1 白名单重建 · T3 净化管线与入口 · T4 批量队列与验证                                   | 全部 TODO |
 | M8 打磨验收    | T1 性能调优 · T2 设置完整 · T3 AC 终验跑表                                                              | 全部 TODO |
 
@@ -208,6 +208,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M5-T1              | DONE  | 2026-12-02 | M5-T1  | 统计聚合：`StatsDao` 5 条 GROUP BY（总览/类别/文件夹 Top10/焦段 7 组/机型 make+model 联合分组，全部 `trashed=0`，焦段 NULL/空串/脏值归 UNKNOWN）+ `StatsRepository` Flow 快照（Top5+其他机片、占比留 UI 按维度换算）+ Hilt provider。`StatsAggregationTest` 4 项：手工核对总数 466MB/类别/文件夹顺序/焦段 7 组守恒/机型 Top5+其他可下钻；**5 万行聚合 112ms ≤5 秒** |
 | M5-T2              | DONE  | 2026-12-02 | M5-T2  | P6 统计中心实装：`StatsViewModel` Flow 快照；页内「空间占用/拍摄分析」分段 + 总览卡 + 类别/文件夹 Top10 占比条；`FocalBarChart`（7 柱、柱顶数值、最高柱 accent/其余 accentWeak、未知斜纹、Canvas 自绘）+ `CameraDonutChart`（Top5+其他、中心总数、图例）；首次进入 400ms 生长动画一次；命中检测抽成纯函数 `StatsChartGeometry`（柱 x 槽位 / 环极角反算，中心空白不响应）+ 3 项单测。全部取 myPhoto() 令牌，环段色由 accent 派生（深浅主题自动适配）。**真机通过**：adb 截图（浅/深/双维度）7 柱合计 2,432 == 文件总数、未知柱斜纹清晰、环图 Top5+其他合计 2,432/100%；真机回归修复①页内 Tab 补 `fillMaxWidth()`（原「空间占/拍摄分」截断）②图例长机型名改 weight+Ellipsis ③`cameraLabel` 去 Make 前缀重复。测试清单 v1.1 T-05~T-18 |
 | M5-T3              | DONE  | 2026-12-02 | M5-T3  | 下钻：P6 类别/文件夹行、柱、环段/图例 → `Routes.filterResult(FilterSpec, title)` → P3；`FilterSpec` 新增 `categories/parentDirs/cameraRefs`（@Serializable，导航往返单测覆盖），`FilterQueryBuilder` 增加对应组内 OR 条件并让 UNKNOWN 覆盖 `focalBand IS NULL/''/'UNKNOWN'`；P2 焦段 6 档 chips 保持规格，仅 UNKNOWN 下钻激活时补一个可移除「未知」chip。`StatsDrillDownTest` 6 项（真执行 + 占位符≡参数数 + 序列化往返）+ 路由往返 1 项；全量 142/142。**真机通过**：RAW 类别 4 项、宝贵时光文件夹 1,639 项、长焦 466 项、未知 497 项、SONY 526 项、其他 9 项逐条与 sqlite 核对一致；P2 广角 chip 724 项一致；测试清单 v1.1 T-07/T-09/T-13~T-16/T-19 |
+| M6-T0              | DONE  | 2026-12-02 | M6-T0  | **Gate 通过**：引入 `media3-transformer 1.5.1`（白名单内 D15），建 debug-only `TransformerSpikeActivity`（adb 广播式启动，输出写 app 内部 cache，观测 TAG=TransformerSpike）。小米 15 Ultra 真机：标准 H.264 源 3.30MB → H.264 输出 6.88MB，`onCompleted` 成功、elapsed≈4.8s → **硬件转码可用性 A10 验证通过，继续 M6 后续卡**。诊断记录：① 杜比视界源（`video/dolby-vision` 4K/60，48MB）报 `7001 Muxer error`（Transformer 对 DV profile 支持有限，正式管线需前置识别并跳过/降级）；② 首轮输出写 `/sdcard/Android/data/<pkg>/files` 失败（外部 app 专属目录不可写），改内部 cache 后正常。未记 BLOCKED（非 Transformer 本身不可用），未换库（D15 保持 Media3 Transformer） |
 
 **M1 真机验收：2026-12-01 完成，T-01~T-29 全项通过（测试清单 v1.1，含 T-07 三路替代核对）。**
 **M2 真机验收：2026-12-01 完成（测试清单 v1.0 走查 + adb 驱动抽查）。遗留 1 项崩溃类问题已定位待合入修复，见 §9.3 RawQuery 悬空参数。**
@@ -288,6 +289,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-02 | M5-T2 | 设计稿环图用固定色值（#3E5C76/#7FA0BF/…），UI 规格令牌只允许 accent 一处语义 → 环段配色改为由 `ink.accent` 按 alpha 0.82/0.64/0.48/0.32 派生 + `textSecondary` 收尾，深浅主题自动适配；柱图严格按规格用 accent/accentWeak + 未知斜纹，未改设计稿/规格 | 偏差记录（视觉等价，零硬编码） |
 | 2026-12-02 | M5-T3 | UI 规格 P2 焦段区写明 6 档 chips（不含未知）→ 默认仍只渲染 6 档；`FilterSheet` 附带一个防御性分支：若 spec 已带 `UNKNOWN`（例如 M8 加 P3→P2 回填时）则显式显示可移除「未知」chip。当前 P3 无 tune 入口，该分支在 M5 主线走查中不可达，不影响 P6 未知柱下钻本身（由 P3 标题与结果数验证）；未改文档 | 已说明（防御性代码，待 M8 P3→P2 回填时生效） |
 | 2026-12-02 | M5（真机） | 单测/编译阶段 adb 设备曾从 USB 断开（`adb devices` 为空），用户重插后已完成 13:06–13:10 全量 adb 走查（覆盖安装/图表/双维度/四类下钻/深浅色/logcat 0 FATAL）→ AC9 由「阶段通过」转「真机通过」 | 已解决 |
+| 2026-12-02 | M6-T0（限制） | 杜比视界视频（`video/dolby-vision`，A7C 手机录的 4K/60 48MB）经 Transformer 报 `7001 Muxer error`；同机标准 H.264 源转码成功 → 判定为 DV profile 兼容性限制而非硬件转码不可用。**M6-T4 视频队列须前置识别 codec：`video/dolby-vision` / HEVC HDR 走跳过并记失败原因，不进入 Transformer**，未改文档决策（D15 不变） | 已知限制（待 M6-T4 落实防护） |
 
 ### 9.4 AC 验收记录（M7-T3 填写）
 
