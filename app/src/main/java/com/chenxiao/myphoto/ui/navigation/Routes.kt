@@ -29,6 +29,7 @@ object Routes {
 
     // ---- P4 模板管理 / P4b 规则编辑器（M2-T2）；templateId = -1 表示新建 ----
     const val SETTINGS = "settings"
+    const val TASKS = "tasks"
     const val TEMPLATES = "templates"
     const val TEMPLATE_EDITOR_ARG_ID = "templateId"
     const val NEW_TEMPLATE_ID = -1L

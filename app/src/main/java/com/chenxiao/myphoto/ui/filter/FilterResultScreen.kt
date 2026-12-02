@@ -1,5 +1,6 @@
 package com.chenxiao.myphoto.ui.filter
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,6 +93,9 @@ fun FilterResultScreen(
     val selectedIds by viewModel.selectedIds.collectAsState()
     val selectionMode = selectedIds.isNotEmpty()
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
+    var showCompressDialog by remember { mutableStateOf(false) }
+    var compressItems by remember { mutableStateOf<List<com.chenxiao.myphoto.data.db.MediaItem>>(emptyList()) }
+    val compressScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
@@ -213,7 +218,16 @@ fun FilterResultScreen(
                 modifier = Modifier.align(Alignment.BottomCenter),
                 actions = {
                     Spacer(Modifier.width(4.dp))
-                    BatchAccentButton(label = "压缩", enabled = false, onClick = {})  // M6 接入
+                    BatchAccentButton(
+                        label = "压缩",
+                        enabled = true,
+                        onClick = {
+                            compressScope.launch {
+                                compressItems = viewModel.selectedItems()
+                                showCompressDialog = compressItems.isNotEmpty()
+                            }
+                        }
+                    )
                     Spacer(Modifier.width(8.dp))
                     BatchDangerButton(label = "移入回收站", onClick = viewModel::moveSelectedToTrash)
                 }
@@ -224,6 +238,16 @@ fun FilterResultScreen(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
+    }
+    if (showCompressDialog && compressItems.isNotEmpty()) {
+        com.chenxiao.myphoto.ui.components.CompressLaunchDialog(
+            items = compressItems,
+            onDismiss = {
+                showCompressDialog = false
+                compressItems = emptyList()
+                viewModel.clearSelectionAfterCompress()
+            }
+        )
     }
 }
 

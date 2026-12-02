@@ -37,6 +37,9 @@ class MediaRepository @Inject constructor(
 
     suspend fun getItem(id: Long): MediaItem? = mediaDao.getById(id)
 
+    /** 批量多选取项（M6 压缩入口） */
+    suspend fun getByIds(ids: List<Long>): List<MediaItem> = mediaDao.getByIds(ids)
+
     suspend fun getNewerNeighbors(item: MediaItem, limit: Int = 2): List<MediaItem> =
         mediaDao.getNewerNeighbors(item.dateTaken, item.id, limit)
 

@@ -76,7 +76,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M3 格式+EXIF | T1 RAW 预览 spike · T2 live 识别 spike · T3 live 播放 · T4 视频 · T5 EXIF 面板                        | 全部 DONE（adb 真机冒烟 + 用户走查回归轮通过；手动走查余项见测试清单 v1.2） |
 | M4 回收站     | T1 回收站核心 · T2 保留期 Worker                                                                    | 全部 DONE（adb 真机全链路通过，含保留期「改短可观察删除通知」DoD） |
 | M5 统计中心    | T1 统计聚合 · T2 图表自绘 · T3 下钻与焦段筛选                                                              | 全部 DONE（单测 142/142 + adb 真机走查通过） |
-| M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | T0~T3 DONE（T4~T6 TODO） |
+| M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | T0~T5 DONE（T6 TODO） |
 | M7 元数据净化 | T1 段级裁剪器 · T2 APP1 白名单重建 · T3 净化管线与入口 · T4 批量队列与验证                                   | 全部 TODO |
 | M8 打磨验收    | T1 性能调优 · T2 设置完整 · T3 AC 终验跑表                                                              | 全部 TODO |
 
@@ -212,6 +212,8 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M6-T1              | DONE  | 2026-12-02 | M6-T1  | 图片管线：`QualityIterations` 纯算法（inSampleSize 2 的幂、SCALE/CROP 几何、q≥40≤6 轮折半迭代且末轮触底）+ `ImageCompressor`（Bitmap 降采样→方向矩阵→缩放→逐轮真编码逼近 targetSizeKb→ExifInterface 方向回写 NORMAL）；单测 9 项（`QualityIterationsTest`），全量 151/151。真机 AC11 图片部分待 T2 接入口后一并验收 |
 | M6-T2              | DONE  | 2026-12-02 | M6-T2  | 输出方式三态（D14）：`AppSettings` 扩 `compressOutputMode`（ASK/OVERWRITE/SAVE_AS）+ `compressSaveLocation`（SUFFIX/UNIFIED）SharedPreferences 持久化（零新依赖，DataStore 不在白名单）；`CompressConfirmDialog`（三态单选 + 记住勾选 + pinned 模板 chips + 覆盖模式 danger 提示 + RAW 导出分辨率明示）；`CompressOutputPolicy`（另存后缀/统一目录、覆盖模式原图经 `TrashRepository.moveToTrash` 进回收站可逆）；P8 设置页最小版（压缩输出方式/另存位置/保留期，完整组归 M8-T2）+ Gallery 设置入口接线。单测 4 项（`CompressOutputSettingsTest`），全量 155/155 |
 | M6-T3              | DONE  | 2026-12-02 | M6-T3  | P4c 压缩模板编辑器：`CompressTemplateRepository` 增 CRUD（新建落末位/编辑保留 isBuiltin+sortIndex/删除二次确认）；`CompressTemplateValidation` 纯校验（名称/质量40–95/SCALE 宽高至少一项>0/码率≥1）+ 单测 5 项；P4c 表单（平台徽标 chips/格式/质量 Slider/尺寸/适配/目标体积/视频参数/置顶）+ 压缩组 FAB/菜单编辑入口 + 路由 P4c。真执行单测：新建 trim/末位 sortIndex、内置标记保留、删除。全量 161/161。真机参数驱动压缩待 T4 入口联动验收 |
+| M6-T4              | DONE  | 2026-12-02 | M6-T4  | 视频队列：`VideoTranscoder`（Transformer 封装 + 杜比视界 codec 前置识别跳过，落实 M6-T0 限制）+ `CompressExecutor`（按类别分派图片/视频 + 三态落盘 + 覆盖原图进回收站）；`CompressWorker`（HiltWorker 串行消费队列 + dataSync 前台通知 + 单项失败记录继续 + 进度上报）；`CompressLaunchDialog` 接 P1/P3 批量栏「压缩」按钮（确认方式/模板 → 入队 + 启 Worker）。单测：队列 5 项（去重/串行/失败继续/重试/持久化），全量 166/166。真机 AC12 待验收 |
+| M6-T5              | DONE  | 2026-12-02 | M6-T5  | P9 任务中心：进行中卡（current）+ 结果列表（原大小→新大小→省 X）+ 失败行「重试」+ 汇总行 + 清空已完成；`CompressTaskStore`（SharedPreferences + kotlinx-serialization 持久化，零新依赖，不增 Room 表）；Gallery 顶栏任务入口 + 路由。任务数据模型预留 SANITIZE 类型供 M7 复用。真机联动待验收 |
 
 **M1 真机验收：2026-12-01 完成，T-01~T-29 全项通过（测试清单 v1.1，含 T-07 三路替代核对）。**
 **M2 真机验收：2026-12-01 完成（测试清单 v1.0 走查 + adb 驱动抽查）。遗留 1 项崩溃类问题已定位待合入修复，见 §9.3 RawQuery 悬空参数。**

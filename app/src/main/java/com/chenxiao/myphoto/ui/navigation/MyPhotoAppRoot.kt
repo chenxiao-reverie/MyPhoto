@@ -117,7 +117,8 @@ fun MyPhotoAppRoot() {
                             navController.navigate(Routes.filterResult(spec, title))
                         },
                         onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                        onOpenSettings = { navController.navigate(Routes.SETTINGS) }
+                        onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                        onOpenTasks = { navController.navigate(Routes.TASKS) }
                     )
                 }
             }
@@ -132,6 +133,13 @@ fun MyPhotoAppRoot() {
             }
             composable(Routes.TRASH) {
                 PageInsets(innerPadding, withBottom = true) { TrashScreen() }
+            }
+            composable(Routes.TASKS) {
+                PageInsets(innerPadding, withBottom = false) {
+                    com.chenxiao.myphoto.ui.tasks.TasksScreen(
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             }
             composable(Routes.SETTINGS) {
                 PageInsets(innerPadding, withBottom = false) {

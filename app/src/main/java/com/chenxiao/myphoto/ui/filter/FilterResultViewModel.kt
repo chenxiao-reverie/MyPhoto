@@ -11,6 +11,7 @@ import com.chenxiao.myphoto.data.filter.FilterQueryBuilder
 import com.chenxiao.myphoto.data.filter.FilterSorts
 import com.chenxiao.myphoto.data.filter.FilterSpec
 import com.chenxiao.myphoto.data.repository.FilterRepository
+import com.chenxiao.myphoto.data.repository.MediaRepository
 import com.chenxiao.myphoto.data.repository.TrashRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,7 +41,8 @@ import javax.inject.Inject
 class FilterResultViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val filterRepository: FilterRepository,
-    private val trashRepository: TrashRepository
+    private val trashRepository: TrashRepository,
+    private val mediaRepository: MediaRepository
 ) : ViewModel() {
 
     val spec: FilterSpec = run {
@@ -117,6 +119,14 @@ class FilterResultViewModel @Inject constructor(
     }
 
     fun clearSelection() {
+        _selectedIds.value = emptySet()
+    }
+
+    /** 批量压缩入口（M6） */
+    suspend fun selectedItems(): List<com.chenxiao.myphoto.data.db.MediaItem> =
+        mediaRepository.getByIds(_selectedIds.value.toList())
+
+    fun clearSelectionAfterCompress() {
         _selectedIds.value = emptySet()
     }
 

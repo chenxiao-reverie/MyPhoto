@@ -1,5 +1,7 @@
 package com.chenxiao.myphoto.ui.gallery
 
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -85,11 +87,15 @@ fun GalleryScreen(
     onOpenFilterResult: (spec: com.chenxiao.myphoto.data.filter.FilterSpec, title: String) -> Unit,
     onOpenTemplates: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTasks: () -> Unit,
     viewModel: GalleryViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
     val ink = myPhoto()
     val hasPermission by viewModel.hasPermission.collectAsState()
     var showFilterSheet by remember { mutableStateOf(false) }
+    var showCompressDialog by remember { mutableStateOf(false) }
+    var compressItems by remember { mutableStateOf<List<com.chenxiao.myphoto.data.db.MediaItem>>(emptyList()) }
+    val compressScope = androidx.compose.runtime.rememberCoroutineScope()
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
     // ON_RESUME 权限自检：从系统授权页返回后自动检测并进入扫描（M1-T3 DoD）
@@ -124,7 +130,8 @@ fun GalleryScreen(
             GalleryTopBar(
                 filterActive = filterActive,
                 onOpenFilter = { showFilterSheet = true },
-                onOpenSettings = onOpenSettings
+                onOpenSettings = onOpenSettings,
+                onOpenTasks = onOpenTasks
             )
             // ---- 状态条区（扫描中显示，完成后消失）----
             if (scanState is ScanUiState.Running) {
@@ -207,7 +214,16 @@ fun GalleryScreen(
                 modifier = Modifier.align(Alignment.BottomCenter),
                 actions = {
                     Spacer(Modifier.width(4.dp))
-                    BatchAccentButton(label = "压缩", enabled = false, onClick = {})  // M6 接入
+                    BatchAccentButton(
+                        label = "压缩",
+                        enabled = true,
+                        onClick = {
+                            compressScope.launch {
+                                compressItems = viewModel.selectedItems()
+                                showCompressDialog = compressItems.isNotEmpty()
+                            }
+                        }
+                    )
                     Spacer(Modifier.width(8.dp))
                     BatchDangerButton(label = "移入回收站", onClick = viewModel::moveSelectedToTrash)
                 }
@@ -236,6 +252,17 @@ fun GalleryScreen(
                 onOpenFilterResult(spec, title)
             },
             onDismiss = { showFilterSheet = false }
+        )
+    }
+    // ---- M6 压缩确认 → 入队 ----
+    if (showCompressDialog && compressItems.isNotEmpty()) {
+        com.chenxiao.myphoto.ui.components.CompressLaunchDialog(
+            items = compressItems,
+            onDismiss = {
+                showCompressDialog = false
+                compressItems = emptyList()
+                viewModel.clearSelectionAfterCompress()
+            }
         )
     }
 }
@@ -300,7 +327,12 @@ private fun TemplateCapsuleRow(
 // ---- 顶栏：左 t.pageTitle「相册」；右 tune（激活时 accent + 顶部 4dp 圆点）/ settings（M7）----
 
 @Composable
-private fun GalleryTopBar(filterActive: Boolean, onOpenFilter: () -> Unit, onOpenSettings: () -> Unit) {
+private fun GalleryTopBar(
+    filterActive: Boolean,
+    onOpenFilter: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenTasks: () -> Unit
+) {
     val ink = myPhoto()
     Row(
         modifier = Modifier
@@ -333,6 +365,13 @@ private fun GalleryTopBar(filterActive: Boolean, onOpenFilter: () -> Unit, onOpe
                         .background(ink.accent, androidx.compose.foundation.shape.CircleShape)
                 )
             }
+        }
+        IconButton(onClick = onOpenTasks) {
+            Icon(
+                Icons.Outlined.Info,
+                contentDescription = "任务中心",
+                tint = ink.textSecondary
+            )
         }
         IconButton(onClick = onOpenSettings) {
             Icon(Icons.Outlined.Settings, contentDescription = "设置", tint = ink.textSecondary)

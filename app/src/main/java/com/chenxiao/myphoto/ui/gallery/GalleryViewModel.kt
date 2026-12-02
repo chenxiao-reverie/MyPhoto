@@ -174,6 +174,14 @@ class GalleryViewModel @Inject constructor(
     }
 
     /** 移入回收站（方案书 §16.5 最小链路；失败不中断，Snackbar danger） */
+    /** 批量压缩入口（M6）：取当前选中项的完整信息 */
+    suspend fun selectedItems(): List<com.chenxiao.myphoto.data.db.MediaItem> =
+        mediaRepository.getByIds(_selectedIds.value.toList())
+
+    fun clearSelectionAfterCompress() {
+        _selectedIds.value = emptySet()
+    }
+
     fun moveSelectedToTrash() {
         val ids = _selectedIds.value.toList()
         if (ids.isEmpty()) return
