@@ -145,7 +145,13 @@ fun MyPhotoAppRoot() {
                     TemplateScreen(
                         onBack = { navController.popBackStack() },
                         onEditTemplate = { id -> navController.navigate(Routes.templateEditor(id)) },
-                        onCreateTemplate = { navController.navigate(Routes.templateEditor(Routes.NEW_TEMPLATE_ID)) }
+                        onCreateTemplate = { navController.navigate(Routes.templateEditor(Routes.NEW_TEMPLATE_ID)) },
+                        onEditCompressTemplate = { id -> navController.navigate(Routes.compressTemplateEditor(id)) },
+                        onCreateCompressTemplate = {
+                            navController.navigate(
+                                Routes.compressTemplateEditor(com.chenxiao.myphoto.ui.template.CompressTemplateEditorViewModel.NEW_ID)
+                            )
+                        }
                     )
                 }
             }
@@ -157,6 +163,18 @@ fun MyPhotoAppRoot() {
             ) {
                 PageInsets(innerPadding, withBottom = false) {
                     TemplateEditorScreen(onBack = { navController.popBackStack() })
+                }
+            }
+            composable(
+                route = Routes.COMPRESS_TEMPLATE_EDITOR,
+                arguments = listOf(
+                    navArgument(Routes.COMPRESS_TEMPLATE_EDITOR_ARG_ID) { type = NavType.LongType }
+                )
+            ) {
+                PageInsets(innerPadding, withBottom = false) {
+                    com.chenxiao.myphoto.ui.template.CompressTemplateEditorScreen(
+                        onBack = { navController.popBackStack() }
+                    )
                 }
             }
             composable(

@@ -99,6 +99,30 @@ class TemplateRepository @Inject constructor(
     // ---- 发布压缩组（本期：列表 / 置顶 / 排序 / 恢复默认）----
     fun observeCompressTemplates(): Flow<List<CompressTemplate>> = compressDao.observeAll()
 
+    suspend fun getCompressTemplate(id: Long): CompressTemplate? = compressDao.getById(id)
+
+    /** 新建压缩模板：落列表末位；自定义模板 isBuiltin=false */
+    suspend fun createCompressTemplate(template: CompressTemplate): Long {
+        val idx = compressDao.getAll().let { if (it.isEmpty()) 0 else it.maxOf { t -> t.sortIndex } + 1 }
+        return compressDao.insert(
+            template.copy(id = 0, name = template.name.trim(), isBuiltin = false, sortIndex = idx)
+        )
+    }
+
+    /** 编辑：保留 id / isBuiltin / sortIndex（内置可编辑，D11） */
+    suspend fun updateCompressTemplate(template: CompressTemplate) {
+        val old = compressDao.getById(template.id) ?: return
+        compressDao.update(
+            template.copy(
+                name = template.name.trim(),
+                isBuiltin = old.isBuiltin,
+                sortIndex = old.sortIndex
+            )
+        )
+    }
+
+    suspend fun deleteCompressTemplate(id: Long) = compressDao.deleteById(id)
+
     suspend fun setCompressPinned(id: Long, pinned: Boolean) {
         val old = compressDao.getById(id) ?: return
         compressDao.update(old.copy(pinned = pinned))

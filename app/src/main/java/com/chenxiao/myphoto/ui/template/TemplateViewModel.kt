@@ -97,6 +97,11 @@ class TemplateViewModel @Inject constructor(
 
     fun setCompressPinned(id: Long, pinned: Boolean) = launch { repo.setCompressPinned(id, pinned) }
 
+    fun deleteCompressTemplate(id: Long) = launch {
+        repo.deleteCompressTemplate(id)
+        _messages.tryEmit("压缩模板已删除")
+    }
+
     fun restoreCompressDefaults() = launch {
         val n = repo.restoreCompressDefaults()
         _messages.tryEmit(if (n > 0) "已重建 $n 个内置压缩模板（位于列表末位）" else "内置压缩模板均已存在，无需重建")

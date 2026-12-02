@@ -143,4 +143,37 @@ class TemplateRepositoryTest {
         val restored = dao.getAll().first { it.name == first.name }
         assertEquals(4, restored.sortIndex)           // 落末位（剩余 4 个占 0..3）
     }
+
+    @Test
+    fun `压缩组——新建编辑删除与内置标记保留`() = runBlocking {
+        val dao = db.compressTemplateDao()
+        val before = dao.count()
+        val id = repo.createCompressTemplate(
+            com.chenxiao.myphoto.data.db.CompressTemplate(
+                name = "  我的模板  ", platform = com.chenxiao.myphoto.data.db.Platforms.CUSTOM,
+                photoFormat = com.chenxiao.myphoto.data.db.PhotoFormats.JPEG, jpegQuality = 80,
+                targetWidth = 1080, targetHeight = 0, fitMode = com.chenxiao.myphoto.data.db.FitModes.SCALE,
+                targetSizeKb = 1000, videoWidth = 0, videoHeight = 0, videoBitrateMbps = 8
+            )
+        )
+        assertEquals(before + 1, dao.count())
+        assertEquals("我的模板", dao.getById(id)!!.name) // trim
+        assertEquals(5, dao.getById(id)!!.sortIndex)     // 5 个 seed 占 0..4，新模板落末位 5
+
+        // 编辑：改质量与尺寸，isBuiltin 与新模板一致为 false
+        repo.updateCompressTemplate(dao.getById(id)!!.copy(jpegQuality = 70, targetSizeKb = 500))
+        assertEquals(70, dao.getById(id)!!.jpegQuality)
+        assertEquals(500, dao.getById(id)!!.targetSizeKb)
+
+        // 编辑内置模板：isBuiltin=true 保留，sortIndex 不变
+        val builtin = dao.getAll().first { it.isBuiltin }
+        val builtinSort = builtin.sortIndex
+        repo.updateCompressTemplate(builtin.copy(name = "改名小红书"))
+        assertEquals("改名小红书", dao.getById(builtin.id)!!.name)
+        assertTrue(dao.getById(builtin.id)!!.isBuiltin)
+        assertEquals(builtinSort, dao.getById(builtin.id)!!.sortIndex)
+
+        repo.deleteCompressTemplate(id)
+        assertEquals(before, dao.count())
+    }
 }

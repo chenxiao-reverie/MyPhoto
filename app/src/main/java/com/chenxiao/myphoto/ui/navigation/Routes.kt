@@ -35,6 +35,11 @@ object Routes {
     const val TEMPLATE_EDITOR = "templateEditor/{$TEMPLATE_EDITOR_ARG_ID}"
     fun templateEditor(templateId: Long): String = "templateEditor/$templateId"
 
+    // ---- P4c 压缩模板编辑器（M6-T3）；-1 表示新建 ----
+    const val COMPRESS_TEMPLATE_EDITOR_ARG_ID = "templateId"
+    const val COMPRESS_TEMPLATE_EDITOR = "compressTemplateEditor/{$COMPRESS_TEMPLATE_EDITOR_ARG_ID}"
+    fun compressTemplateEditor(templateId: Long): String = "compressTemplateEditor/$templateId"
+
     /** 顶层 Tab 集合：底部导航返回栈行为用 */
     val topLevel = listOf(GALLERY, STATS, TRASH)
 }

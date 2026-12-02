@@ -77,6 +77,8 @@ fun TemplateScreen(
     onBack: () -> Unit,
     onEditTemplate: (Long) -> Unit,
     onCreateTemplate: () -> Unit,
+    onEditCompressTemplate: (Long) -> Unit,
+    onCreateCompressTemplate: () -> Unit,
     viewModel: TemplateViewModel = hiltViewModel()
 ) {
     val ink = myPhoto()
@@ -88,6 +90,7 @@ fun TemplateScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var showRestore by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<SizeTemplate?>(null) }
+    var compressDeleteTarget by remember { mutableStateOf<CompressTemplate?>(null) }
     var renameTarget by remember { mutableStateOf<SizeTemplate?>(null) }
 
     LaunchedEffect(Unit) {
@@ -173,25 +176,25 @@ fun TemplateScreen(
                     CompressTemplateCard(
                         template = tpl,
                         isDragging = isDragging,
+                        onEdit = { onEditCompressTemplate(tpl.id) },
+                        onDelete = { compressDeleteTarget = tpl },
                         onTogglePin = { viewModel.setCompressPinned(tpl.id, !tpl.pinned) }
                     )
                 }
             }
         }
 
-        // ---- FAB：当前组对应编辑器（压缩组编辑器属 M6-T3，本期不显示）----
-        if (tab == TemplateViewModel.TAB_SIZE) {
-            FloatingActionButton(
-                onClick = onCreateTemplate,
-                containerColor = ink.accent,
-                contentColor = androidx.compose.ui.graphics.Color.White,
-                shape = ShapeTokens.card,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(SpacingTokens.pageMargin)
-            ) {
-                Icon(Icons.Outlined.Add, contentDescription = "新建模板")
-            }
+        // ---- FAB：当前组对应编辑器（M6-T3 起压缩组也可用）----
+        FloatingActionButton(
+            onClick = if (tab == TemplateViewModel.TAB_SIZE) onCreateTemplate else onCreateCompressTemplate,
+            containerColor = ink.accent,
+            contentColor = androidx.compose.ui.graphics.Color.White,
+            shape = ShapeTokens.card,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(SpacingTokens.pageMargin)
+        ) {
+            Icon(Icons.Outlined.Add, contentDescription = "新建模板")
         }
 
         MyPhotoSnackbarHost(
@@ -229,6 +232,20 @@ fun TemplateScreen(
                 deleteTarget = null
             },
             onDismiss = { deleteTarget = null }
+        )
+    }
+    compressDeleteTarget?.let { tpl ->
+        MyPhotoDialog(
+            title = "删除压缩模板",
+            text = "删除「${tpl.name}」后不可撤销；" +
+                if (tpl.isBuiltin) "内置模板可通过右上角「恢复内置模板」重建。" else "",
+            confirmLabel = "删除",
+            destructive = true,
+            onConfirm = {
+                viewModel.deleteCompressTemplate(tpl.id)
+                compressDeleteTarget = null
+            },
+            onDismiss = { compressDeleteTarget = null }
         )
     }
     renameTarget?.let { tpl ->
@@ -394,6 +411,8 @@ private fun SizeTemplateCard(
 private fun CompressTemplateCard(
     template: CompressTemplate,
     isDragging: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
     onTogglePin: () -> Unit
 ) {
     val ink = myPhoto()
@@ -438,8 +457,16 @@ private fun CompressTemplateCard(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = ink.surface) {
                     DropdownMenuItem(
+                        text = { Text("编辑", style = TypeTokens.body) },
+                        onClick = { menuOpen = false; onEdit() }
+                    )
+                    DropdownMenuItem(
                         text = { Text(if (template.pinned) "取消置顶" else "置顶", style = TypeTokens.body) },
                         onClick = { menuOpen = false; onTogglePin() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("删除", style = TypeTokens.body.copy(color = ink.danger)) },
+                        onClick = { menuOpen = false; onDelete() }
                     )
                 }
             }
