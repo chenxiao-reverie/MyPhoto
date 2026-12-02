@@ -130,7 +130,9 @@ class StatsRepository @Inject constructor(private val statsDao: StatsDao) {
 
         fun cameraLabel(ref: CameraRef): String = when {
             ref.isUnknown -> "未知机型"
-            ref.make.isNotBlank() && ref.model.isNotBlank() -> "${ref.make} ${ref.model}"
+            ref.make.isNotBlank() && ref.model.isNotBlank() ->
+                // 小米 EXIF 常见 Make=Xiaomi / Model=Xiaomi 15 Ultra，去重前缀避免「Xiaomi Xiaomi 15 Ultra」
+                if (ref.model.startsWith(ref.make, ignoreCase = true)) ref.model else "${ref.make} ${ref.model}"
             else -> ref.model.ifBlank { ref.make }
         }
     }

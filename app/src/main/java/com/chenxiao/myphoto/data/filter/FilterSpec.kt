@@ -58,7 +58,11 @@ data class FilterSpec(
     val formats: List<String> = emptyList(),
     val dateStartMs: Long? = null,
     val dateEndMs: Long? = null,
-    val focalBands: List<String> = emptyList()
+    val focalBands: List<String> = emptyList(),
+    // ---- M5-T3 统计下钻（P6 → P3 预置筛选；不进 P2 面板，仅由图表点击产生）----
+    val categories: List<String> = emptyList(),
+    val parentDirs: List<String> = emptyList(),
+    val cameraRefs: List<CameraRef> = emptyList()
 )
 
 /**
@@ -153,10 +157,39 @@ object FilterQueryBuilder {
         }
 
         // ---- 焦段组（内部 OR）----
+        // UNKNOWN 在库里既可能是 NULL 也可能是空串（扫描期快提失败），必须显式覆盖，
+        // 否则 P6「未知柱」下钻会得到 0 项（M5-T3）。
         if (spec.focalBands.isNotEmpty()) {
-            val ph = spec.focalBands.joinToString(", ") { "?" }
-            clauses.add("focalBand IN ($ph)")
-            args.addAll(spec.focalBands)
+            val known = spec.focalBands.filter { it != FocalBands.UNKNOWN }
+            val parts = mutableListOf<String>()
+            if (known.isNotEmpty()) {
+                parts.add("focalBand IN (${known.joinToString(", ") { "?" }})")
+                args.addAll(known)
+            }
+            if (FocalBands.UNKNOWN in spec.focalBands) {
+                parts.add("(focalBand IS NULL OR focalBand = '' OR focalBand = 'UNKNOWN')")
+            }
+            if (parts.isNotEmpty()) clauses.add("(${parts.joinToString(" OR ")})")
+        }
+
+        // ---- M5-T3 统计下钻组：类别 / 文件夹 / 机型（组内 OR，组间 AND）----
+        if (spec.categories.isNotEmpty()) {
+            clauses.add("category IN (${spec.categories.joinToString(", ") { "?" }})")
+            args.addAll(spec.categories)
+        }
+        if (spec.parentDirs.isNotEmpty()) {
+            clauses.add("parentDir IN (${spec.parentDirs.joinToString(", ") { "?" }})")
+            args.addAll(spec.parentDirs)
+        }
+        if (spec.cameraRefs.isNotEmpty()) {
+            // 与 StatsDao 的 COALESCE(cameraMake,'') / COALESCE(cameraModel,'') 分组口径一致
+            val parts = spec.cameraRefs.map { ref ->
+                "(COALESCE(cameraMake, '') = ? AND COALESCE(cameraModel, '') = ?)".also {
+                    args.add(ref.make)
+                    args.add(ref.model)
+                }
+            }
+            clauses.add("(${parts.joinToString(" OR ")})")
         }
 
         return Built(clauses.joinToString(" AND "), args)
@@ -175,7 +208,8 @@ object FilterQueryBuilder {
             (spec.sizeOp != null && spec.sizeMinMb > 0) ||
             spec.formats.isNotEmpty() ||
             spec.dateStartMs != null || spec.dateEndMs != null ||
-            spec.focalBands.isNotEmpty()
+            spec.focalBands.isNotEmpty() || spec.categories.isNotEmpty() ||
+            spec.parentDirs.isNotEmpty() || spec.cameraRefs.isNotEmpty()
 
     /**
      * 结果行「超限」判定（P3：超限项大小 danger 加粗）——

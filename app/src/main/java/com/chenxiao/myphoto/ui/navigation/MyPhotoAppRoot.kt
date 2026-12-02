@@ -121,7 +121,13 @@ fun MyPhotoAppRoot() {
                 }
             }
             composable(Routes.STATS) {
-                PageInsets(innerPadding, withBottom = true) { StatsScreen() }
+                PageInsets(innerPadding, withBottom = true) {
+                    StatsScreen(
+                        onDrillDown = { spec, title ->
+                            navController.navigate(Routes.filterResult(spec, title))
+                        }
+                    )
+                }
             }
             composable(Routes.TRASH) {
                 PageInsets(innerPadding, withBottom = true) { TrashScreen() }

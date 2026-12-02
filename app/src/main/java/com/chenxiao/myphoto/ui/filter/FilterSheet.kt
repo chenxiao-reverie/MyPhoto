@@ -251,6 +251,22 @@ fun FilterSheet(
                         )
                     )
                 }
+                // M5-T3：P6 未知柱下钻带 UNKNOWN 条件；默认 6 档不变，但激活时显式露出可移除的 chip
+                if (FocalBands.UNKNOWN in spec.focalBands) {
+                    FilterChip(
+                        selected = true,
+                        onClick = {
+                            onSpecChange(spec.copy(focalBands = spec.focalBands - FocalBands.UNKNOWN))
+                        },
+                        label = { Text("未知", style = TypeTokens.body) },
+                        shape = ShapeTokens.chip,
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = ink.chipBg,
+                            selectedContainerColor = ink.accentWeak,
+                            selectedLabelColor = ink.accent
+                        )
+                    )
+                }
             }
 
             Spacer(Modifier.height(24.dp))

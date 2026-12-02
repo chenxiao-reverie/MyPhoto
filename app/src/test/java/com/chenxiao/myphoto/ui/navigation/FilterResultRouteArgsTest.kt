@@ -58,4 +58,24 @@ class FilterResultRouteArgsTest {
         assertEquals(spec, Json { ignoreUnknownKeys = true }.decodeFromString(FilterSpec.serializer(), json))
         assertEquals(title, args.getString(Routes.FILTER_ARG_TITLE))
     }
+
+    @Test
+    fun `P6下钻 spec 经路由往返保留新增字段`() {
+        val spec = FilterSpec(
+            focalBands = listOf("UNKNOWN"),
+            categories = listOf("PHOTO"),
+            parentDirs = listOf("/sdcard/DCIM/Camera"),
+            cameraRefs = listOf(
+                com.chenxiao.myphoto.data.filter.CameraRef("Sony", "ILCE-7C"),
+                com.chenxiao.myphoto.data.filter.CameraRef()
+            )
+        )
+        val route = Routes.filterResult(spec, "未知 · 12 项")
+        val raw = route.substringAfter("filterResult/").substringBefore("/")
+        val json = if (raw.startsWith("%")) Uri.decode(raw) else raw
+        assertEquals(
+            spec,
+            Json { ignoreUnknownKeys = true }.decodeFromString(FilterSpec.serializer(), json)
+        )
+    }
 }

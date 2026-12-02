@@ -75,7 +75,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M2 筛选+模板   | T1 筛选引擎 · T2 模板管理页 · T3 批量多选 · T4 主页胶囊                                                      | 全部 DONE（真机验收 2026-12-01；遗留 RawQuery 悬空参数补丁待合入，见 §9.3） |
 | M3 格式+EXIF | T1 RAW 预览 spike · T2 live 识别 spike · T3 live 播放 · T4 视频 · T5 EXIF 面板                        | 全部 DONE（adb 真机冒烟 + 用户走查回归轮通过；手动走查余项见测试清单 v1.2） |
 | M4 回收站     | T1 回收站核心 · T2 保留期 Worker                                                                    | 全部 DONE（adb 真机全链路通过，含保留期「改短可观察删除通知」DoD） |
-| M5 统计中心    | T1 统计聚合 · T2 图表自绘 · T3 下钻与焦段筛选                                                              | T1 DONE（T2/T3 TODO） |
+| M5 统计中心    | T1 统计聚合 · T2 图表自绘 · T3 下钻与焦段筛选                                                              | 全部 DONE（单测 142/142 + adb 真机走查通过） |
 | M6 压缩      | T0 Transformer spike（Gate） · T1 图片管线 · T2 输出方式 · T3 发布模板编辑器 · T4 视频队列 · T5 任务中心 · T6 RAW 导出 | 全部 TODO |
 | M7 元数据净化 | T1 段级裁剪器 · T2 APP1 白名单重建 · T3 净化管线与入口 · T4 批量队列与验证                                   | 全部 TODO |
 | M8 打磨验收    | T1 性能调优 · T2 设置完整 · T3 AC 终验跑表                                                              | 全部 TODO |
@@ -206,11 +206,14 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | M4-T1              | DONE  | 2026-12-02 | M4-T1  | 回收站核心：`TrashRepository` 补 restore（rename 回原路径，占用加「(恢复)」）/ deleteForever（File.delete + 删行）/ emptyTrash，移入时建 `.nomedia`（系统媒体库不索引，R4），移入/恢复后 `MediaScannerConnection.scanFile` 同步系统媒体库；P7 `TrashScreen` + `TrashViewModel`：顶栏溢出「彻底清空」（二次确认）、列表行（56dp 缩略图 + 原文件名 + 「原目录末段 · 删除日期」+ 行尾 恢复/彻底删除 图标钮，彻底删除二次确认）、长按多选 → BatchActionBar「恢复」「彻底删除」、空态。单测 +8（恢复/冲突(恢复)后缀不覆盖/失败不中断/彻底删除不碰活跃行/清空）=121/121。**真机（自制样本 Pictures/MyPhotoM4 4 张，未动任何既有照片）**：单项移入→P7 行→恢复回原位（mtime 保留）✓；3 项移入→长按全选→批量恢复 ✓；单项彻底删除弹窗→删除 ✓；溢出「彻底清空」弹窗→清空 ✓；DCIM/Pictures 文件数 4165→4163 仅少 2 个自制样本 |
 | M4-T2              | DONE  | 2026-12-02 | M4-T2  | 保留期：`AppSettings`（SharedPreferences，7/30/90/永久，默认 30；DataStore 不在白名单，见 §9.3）+ `TrashRetention.runOnce`（到期 `deleteForever` + 「已彻底删除」通知；剩余 1..3 天 → 「即将删除」通知）+ `TrashRetentionWorker`（`TrashScheduler`：unique periodic 24h KEEP + 启动/改保留期后 unique one-time 即时检查；JobScheduler 实测下次 +23h57m）+ `SystemTrashNotifier`（channel "trash"，临期提醒 20h 去重，无权限静默跳过）。P7 补保留期横幅（surface 卡 / 临期 dangerWeak 前置「N 个文件即将删除」+「修改」→ 7/30/90/永久 单选对话框）、行 2 追加「剩余 N 天」（≤3 天 danger 加粗，行 2 允许折两行）、空态文案随保留期、首次有文件时请求 POST_NOTIFICATIONS。单测 +6（永久不处理 / 30 天临期+到期 / 改 7 天 DoD 场景 / 剩 4 天不提醒 / remainingDays 边界 / 设置读写持久）=127/127。**真机**：保留期改 7 天 → 横幅与行即时更新；调试回拨 5 天 → 横幅 dangerWeak「1 个文件即将删除」+ 行「剩余 2 天」红字 + 通知「1 个文件即将从回收站删除」；再回拨 9 天 → 文件与行删除、空态、通知「回收站到期清理：1 个文件已超过回收站保留期，已彻底删除」（DoD ✓）。验证后保留期已复位 30 天、样本与通知清理 |
 | M5-T1              | DONE  | 2026-12-02 | M5-T1  | 统计聚合：`StatsDao` 5 条 GROUP BY（总览/类别/文件夹 Top10/焦段 7 组/机型 make+model 联合分组，全部 `trashed=0`，焦段 NULL/空串/脏值归 UNKNOWN）+ `StatsRepository` Flow 快照（Top5+其他机片、占比留 UI 按维度换算）+ Hilt provider。`StatsAggregationTest` 4 项：手工核对总数 466MB/类别/文件夹顺序/焦段 7 组守恒/机型 Top5+其他可下钻；**5 万行聚合 112ms ≤5 秒** |
+| M5-T2              | DONE  | 2026-12-02 | M5-T2  | P6 统计中心实装：`StatsViewModel` Flow 快照；页内「空间占用/拍摄分析」分段 + 总览卡 + 类别/文件夹 Top10 占比条；`FocalBarChart`（7 柱、柱顶数值、最高柱 accent/其余 accentWeak、未知斜纹、Canvas 自绘）+ `CameraDonutChart`（Top5+其他、中心总数、图例）；首次进入 400ms 生长动画一次；命中检测抽成纯函数 `StatsChartGeometry`（柱 x 槽位 / 环极角反算，中心空白不响应）+ 3 项单测。全部取 myPhoto() 令牌，环段色由 accent 派生（深浅主题自动适配）。**真机通过**：adb 截图（浅/深/双维度）7 柱合计 2,432 == 文件总数、未知柱斜纹清晰、环图 Top5+其他合计 2,432/100%；真机回归修复①页内 Tab 补 `fillMaxWidth()`（原「空间占/拍摄分」截断）②图例长机型名改 weight+Ellipsis ③`cameraLabel` 去 Make 前缀重复。测试清单 v1.1 T-05~T-18 |
+| M5-T3              | DONE  | 2026-12-02 | M5-T3  | 下钻：P6 类别/文件夹行、柱、环段/图例 → `Routes.filterResult(FilterSpec, title)` → P3；`FilterSpec` 新增 `categories/parentDirs/cameraRefs`（@Serializable，导航往返单测覆盖），`FilterQueryBuilder` 增加对应组内 OR 条件并让 UNKNOWN 覆盖 `focalBand IS NULL/''/'UNKNOWN'`；P2 焦段 6 档 chips 保持规格，仅 UNKNOWN 下钻激活时补一个可移除「未知」chip。`StatsDrillDownTest` 6 项（真执行 + 占位符≡参数数 + 序列化往返）+ 路由往返 1 项；全量 142/142。**真机通过**：RAW 类别 4 项、宝贵时光文件夹 1,639 项、长焦 466 项、未知 497 项、SONY 526 项、其他 9 项逐条与 sqlite 核对一致；P2 广角 chip 724 项一致；测试清单 v1.1 T-07/T-09/T-13~T-16/T-19 |
 
 **M1 真机验收：2026-12-01 完成，T-01~T-29 全项通过（测试清单 v1.1，含 T-07 三路替代核对）。**
 **M2 真机验收：2026-12-01 完成（测试清单 v1.0 走查 + adb 驱动抽查）。遗留 1 项崩溃类问题已定位待合入修复，见 §9.3 RawQuery 悬空参数。**
 **M3 真机验收：2026-12-02 adb 自动冒烟通过（测试清单 v1.1：18 项 ✓、1 项部分、13 项待用户手动走查；全量单测 113/113）。回归轮（同日 11:30–11:45，测试清单 v1.2）：用户反馈「位置展开跳回顶部」「返回过渡不自然」已修复并录屏验证；小米 DNG 2/2 补验通过。遗留：覆盖安装因换机签名不一致未能验证（T-01，下次发版验）。**→ T-01 已于 M4 验收补验通过（同机 debug key 覆盖 0.3.0-M3 → M4，索引不丢）。**
 **M4 真机验收：2026-12-02 adb 自动冒烟通过（测试清单 v1.0：T-01~T-25、T-27、T-28 ✓，T-07/T-12/T-14 由单测覆盖；全量单测 127/127）。AC5 全链路无数据丢失 + T2 DoD「改短保留期可观察到删除通知」均通过；全部用自制样本，用户文件零变化（11/30 8 项、12/1 3 项、12/2 7 项前后一致）。待用户走查：测试清单 §5。**
+**M5 真机验收：2026-12-02 adb 自动走查通过（测试清单 v1.1：13:06–13:10，T-01~T-11、T-13~T-16、T-18、T-19、T-21、T-22 ✓，T-12 部分〔未逐帧录屏〕、T-17 N/A〔本机有 EXIF〕、T-20 部分〔EXIF/回收站未重复走查〕；全量单测 142/142）。AC9 图表 + 下钻全部与 sqlite 核对一致；全程只读、用户文件零触碰；真机回归修复 3 处 UI 瑕疵。**
 
 ### 9.2 版本锁定记录（M1-T1 填写）
 
@@ -282,6 +285,9 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-02 | M4-T2 | UI 规格 P7 横幅「修改」写「→ P8 滚动到保留期项」，P8 设置页归 M8-T2 → 本期在 P7 内弹 7/30/90/永久 单选对话框（与 P8「单选对话框」交互一致，同一设置源），M8-T2 实装 P8 时复用 `AppSettings.retentionDays` 并把横幅改为跳转；未改文档 | 偏差记录（待 M8-T2 收口） |
 | 2026-12-02 | M4-T2 | 任务书 M4-T2 DoD「改短保留期可观察到删除通知」真机无法等真实保留期 → debug 包 P7 溢出菜单加两项「调试：最早项回拨 5 天（临期）/ 9 天（到期）」（`FLAG_DEBUGGABLE` 判定，release 不显示），仅改 trashedAt 后触发即时检查；正式包无此入口 | 已解决（工具性偏差，不影响用户口径） |
 | 2026-12-02 | M4-T2（真机） | ① 移入回收站时小米系统弹「提示：照片和视频被删除」通知：纯 `adb mv` 把文件移出 Pictures 同样触发（系统对媒体目录的 FileObserver 行为），非本 APP `scanFile` 所致，不影响功能；② 移入回收站不会在小米「最近删除」留下副本（4 个样本中仅被 `adb rm` 删除的那个出现 `.globalTrash` 副本）；③ POST_NOTIFICATIONS 在回收站首次有文件时请求一次（小米弹窗「始终允许」），拒绝则通知静默跳过、保留期清理照常 | 已解决（记录） |
+| 2026-12-02 | M5-T2 | 设计稿环图用固定色值（#3E5C76/#7FA0BF/…），UI 规格令牌只允许 accent 一处语义 → 环段配色改为由 `ink.accent` 按 alpha 0.82/0.64/0.48/0.32 派生 + `textSecondary` 收尾，深浅主题自动适配；柱图严格按规格用 accent/accentWeak + 未知斜纹，未改设计稿/规格 | 偏差记录（视觉等价，零硬编码） |
+| 2026-12-02 | M5-T3 | UI 规格 P2 焦段区写明 6 档 chips（不含未知）→ 默认仍只渲染 6 档；`FilterSheet` 附带一个防御性分支：若 spec 已带 `UNKNOWN`（例如 M8 加 P3→P2 回填时）则显式显示可移除「未知」chip。当前 P3 无 tune 入口，该分支在 M5 主线走查中不可达，不影响 P6 未知柱下钻本身（由 P3 标题与结果数验证）；未改文档 | 已说明（防御性代码，待 M8 P3→P2 回填时生效） |
+| 2026-12-02 | M5（真机） | 单测/编译阶段 adb 设备曾从 USB 断开（`adb devices` 为空），用户重插后已完成 13:06–13:10 全量 adb 走查（覆盖安装/图表/双维度/四类下钻/深浅色/logcat 0 FATAL）→ AC9 由「阶段通过」转「真机通过」 | 已解决 |
 
 ### 9.4 AC 验收记录（M7-T3 填写）
 
@@ -296,7 +302,8 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | AC6（视频播放） | 阶段通过（M3，2026-12-02 adb 真机，临时样本） | 手机无在库视频，用动态照片切出的真实 MP4 临时入库验证：自动播放、控制器、播放中左右翻页、竖屏 1008×1344；验证后已删除。**用户自拍视频后请复测 T-18/T-19** |
 | AC10（EXIF 面板） | 阶段通过（M3，2026-12-02 adb 真机） | 小米 JPG：机型/焦距 8.7mm（等效 46mm）/F1.63/1/8/ISO 1250/−2 EV/白平衡/闪光灯/时间/文件信息/位置折叠态；A7C ARW：ILCE-7C/E 28-200mm/97mm/F5.6/1/100/ISO 200 |
 | AC5（回收站全链路无数据丢失） | 阶段通过（M4，2026-12-02 adb 真机，自制样本） | 移入 → P7 列表 → 恢复：文件回原路径、mtime 保留、系统媒体库行恢复（content query id 2439）；3 项批量恢复全部回位；彻底删除 / 清空后文件与行均消失；回收站目录含 `.nomedia`（系统相册不可见）；保留期：改 7 天 + 调试回拨 → 临期提醒通知（id 1002）与到期删除通知（id 1003）均观察到，永久模式下回拨 9 天不删除；单测 TrashRepositoryTest 12 + TrashRetentionTest 6；用户文件零变化（DCIM/Pictures 4160 项核对） |
-| AC9、AC11、AC12 | 待验收（M5–M6 对应卡） | — |
+| AC9（统计中心·拍摄分析） | 真机通过（M5，2026-12-02 adb 走查 + 单测 142/142） | 焦段 7 柱合计 2,432 == 文件总数（28/724/327/379/466/11/497），NULL/空串归 UNKNOWN；机型 Top5+其他合计 2,432、百分比 100%；数量/占用空间双维度柱顶与图例同步换算（长焦 466↔4.0 GB、SONY 526↔5.5 GB）。下钻逐条 sqlite 核对：RAW 4、文件夹 1,639、长焦 466、未知 497、SONY 526、其他 9；P2 广角 chip 724 一致。深浅色图表可读、logcat FATAL 0；5 万行聚合 112ms。证据：`MyPhoto-M5测试清单.md` v1.1 + `/tmp/m5-stats-{fixed2,bytes,dark}.png` |
+| AC11、AC12 | 待验收（M6 对应卡） | — |
 
 ## 10. 变更管理与二期占位
 

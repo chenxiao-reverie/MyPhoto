@@ -112,6 +112,13 @@ class StatsAggregationTest {
     }
 
     @Test
+    fun `机型文案去重Make前缀`() {
+        assertEquals("Xiaomi 15 Ultra", StatsRepository.cameraLabel(CameraRef("Xiaomi", "Xiaomi 15 Ultra")))
+        assertEquals("Sony ILCE-7C", StatsRepository.cameraLabel(CameraRef("Sony", "ILCE-7C")))
+        assertEquals("未知机型", StatsRepository.cameraLabel(CameraRef()))
+    }
+
+    @Test
     fun `五万行聚合耗时不超过五秒`() = runBlocking {
         db.withTransaction {
             repeat(50) { chunk ->
