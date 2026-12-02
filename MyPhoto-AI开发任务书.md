@@ -146,7 +146,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 
 - **M6-T0 Transformer spike（Gate 卡）**：真机单文件转码验证（1080p→码率减半）。**DoD：成功→继续；失败→台账记 BLOCKED（附 Logcat），等用户裁决 D15 备选，禁止自行换库。**
 - **M6-T1 图片管线 ImageCompressor**：inSampleSize→SCALE/CROP 缩放→质量迭代（targetSizeKb，q 下限 40，≤6 轮）+ EXIF 方向回写；单元测试覆盖迭代逻辑。DoD：AC11 压缩质量与体积部分。
-- **M6-T2 输出方式三态**：CompressConfirmDialog（覆盖/另存 + 记住勾选 → DataStore）+ 设置页默认与另存目录；覆盖模式 = 原图进回收站可逆实现（方案书 §16.8）。DoD：AC11 输出方式部分。
+- **M6-T2 输出方式三态**：CompressConfirmDialog（覆盖/另存 + 记住勾选 → DataStore）+ 设置页默认与另存目录；覆盖模式 = 原图进回收站可逆实现（方案书 §16.8）。DoD：AC11 输出方式部分。**2026-12-02 M7 走查裁决：「记住勾选」已按用户要求移除（D14 更新），输出方式每次弹窗现选；设置页默认策略保留。**
 - **M6-T3 发布模板编辑器 P4c**：压缩模板 CRUD + 校验 + 平台徽标。DoD：模板参数可存取并驱动压缩。
 - **M6-T4 视频队列**：VideoTranscoder（Transformer 封装）+ CompressWorker 串行队列 + 前台通知 + 失败记录继续。DoD：AC12。
 - **M6-T5 任务中心 P9**：进行中卡 + 结果列表（原大小→新大小→节省）+ 失败重试。DoD：与队列联动。
@@ -158,7 +158,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
   - DoD：合成污染样本（APP1 XMP/APP11 JUMBF/APP13 IPTC/COM/缩略图）净化后，metadata-extractor 重读断言非白名单目录全部消失、像素段与原文件逐字节一致；畸形段（假 EOI、非法长度）不崩溃不产坏文件。
 - **M7-T2 ExifRebuilder APP1 白名单重建**：读白名单字段（Make/Model/Lens/时间/曝光/ISO/焦距/白平衡/闪光/EV/Orientation/分辨率/ColorSpace）→ 按规范重建 TIFF APP1（小端、IFD0→ExifIFD 链，GPS/IFD1 按开关，恒去 MakerNotes/Software 等）→ 回写重算长度。
   - DoD：重建产物 AndroidX + metadata-extractor 双读字段一致；Orientation 保留（横图不横置）；无 GPS/缩略图残留；单测覆盖字段往返。
-- **M7-T3 SanitizePipeline 净化管线与入口**：格式分派（JPEG/PNG/WebP；RAW/HEIC 明示「暂不支持」）→ live 分支（保留 GCamera XMP APP1 与尾部 MP4）→ SanitizeVerifier 双重重读验证（失败保原文件）→ MetadataSanitizeDialog（检测摘要卡 + GPS/缩略图开关 + 输出三态复用 §16.8）→ 详情页 more + 批量栏溢出入口。
+- **M7-T3 SanitizePipeline 净化管线与入口**：格式分派（JPEG/PNG/WebP；RAW/HEIC 明示「暂不支持」）→ live 分支（保留 GCamera XMP APP1 与尾部 MP4）→ SanitizeVerifier 双重重读验证（失败保原文件）→ MetadataSanitizeDialog（检测摘要卡 + GPS/缩略图开关 + 输出二态每次现选，复用 §16.8 落盘语义；「记住此方式」选框已按 2026-12-02 真机走查裁决移除）→ 详情页 more + 批量栏溢出入口。
   - DoD：AC13 全链路（污染样本净化断言 + live 样本净化后仍可播 + 三态行为同 AC11 + 像素零改动）。
 - **M7-T4 批量队列与任务中心**：CompressWorker 增 SANITIZE 任务类型（串行队列 + 通知）；任务中心结果行「已移除 XMP/IPTC/MakerNotes/…（−38KB）」。
   - DoD：批量净化 20+ 文件后台完成、UI 不阻塞、失败行可重试。
@@ -313,6 +313,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（ExoPlayer 
 | 2026-12-02 | M7-T3（真机回归修复 4 项） | ① **PNG iCCP 误删**（真机发现）：真机 PNG 净化 saved=327B 实为删了内嵌 ICC → 显示偏色风险，与 JPEG APP2(ICC)/WebP ICCP 保留口径冲突。PngChunkRewriter/SanitizeVerifier/SanitizePipeline 三处同步加 iCCP 保留 + 单测回归，复验 saved=16B（仅 sBIT 去除）；② **GCamera 混合 APP1 文案口径**：小米 live 图混合 APP1 以 Adobe XMP 命名空间开头但内含 GCamera: 标记，rewriter 按 live 分支保留它，但 SegmentInventory 把它分类为 XMP → REMOVED 谎报「移除 XMP」与实际不符。修复：inventory 增 isGCameraPayload 判定（与 rewriter/verifier 同口径，全载荷扫描），分类为「GCamera live 标记」不进移除清单；③ **APP 序号 off-by-one**：inventory `appNum = byteValue - 0xE0 + 1` 致 APP3 显示为 APP4（真机样本无 APP3/APP4 未暴露，构造样本单测暴露）→ 去 +1；④ **OTHER 段漏报移除预览**：buildRemovedSummary 的 OTHER 分支兜底 null 吞掉了 rewriter 实际 DROP 的 APP3/APP4/APP14 Adobe 等 → 兜底改为输出 label（GCamera 与 ICC 类豁免） | 已修复（单测 209/209 + 真机复验） |
 | 2026-12-02 | M7-T3（live 图结构实证） | 小米 MVIMG 字节级结构（真机样本 7.76MB）：头部 = Exif APP1(大端 TIFF) + APP3 ALGO_COMMON(46KB) + APP4 XIAOMI_CUSTOMIZE(605B, 含水印/设备 JSON) + **混合 APP1(Adobe XMP 命名空间 + GCamera 标记共存同一载荷 1381B)** + APP2 ICC + APP3 OISINFO + APP2 MPF → DQT/SOF0/DHT/SOS → 熵编码区 → 首个 EOI → 尾部 = FFD8 + XMP APP1 + MP4（GCAMERA_CONTAINER）。JpegSegmentRewriter 双路径正确性：头部混合 APP1 由 isGCameraXmp 命中保留；EOI 后尾部由 keepLiveXmp 分支原样保留。**已知行为**：APP3/APP4 小米专有段按方案书 §16.9 白名单字面口径去除（APP4 含设备/水印信息，本应净化）；系统相册对净化产物的 live 动态识别依赖 APP3/APP4 的可能性待用户走查（T-12），最坏退化为静态图显示，文件不坏 | 已记录（T-12 待用户走查） |
 | 2026-12-02 | M7 附带（回收站迁移） | 迁移实现：`MyPhotoApp.onCreate` IO 线程调 `TrashRepository.migrateLegacyTrash()`（旧目录 Android/media/<pkg>/trash → 新目录 /storage/emulated/0/MyPhoto/.trash，逐文件 ATOMIC_MOVE，同名冲突加时间戳绝不覆盖，DB 行 path/parentDir 同步更新，失败不阻塞启动，重复调用幂等，旧目录空后删除）。真机验证：构造旧目录样本 → 冷启动 → logcat「成功 1 项，失败 0 项」→ 文件出现在新目录、旧目录删除。**注意**：新目录在共享存储根，卸载应用不丢文件（裁决目标达成）；`.nomedia` + 扫描器「.」开头目录 SKIP_SUBTREE 保证 R4（系统相册不可见）仍成立 | 已解决（真机验证） |
+| 2026-12-02 | M7-T3（真机走查裁决） | 老板真机走查反馈：净化弹窗勾「记住此方式，不再提醒」后输出方式仍有内容。根因分析——**净化链路的记忆是半残实现**：勾选只把所选方式写为设置默认值，但净化弹窗入口（详情页 more / 批量栏溢出）不判断默认值、每次必弹，`defaultMode` 仅作 RadioGroup 预选，故「不再提醒」承诺未兑现；压缩链路（CompressLaunchDialog）记忆则有效（默认非 ASK 时不弹窗直跑）。**用户裁决：「算了，把记住此方式选框给去了」——两弹窗同款机制一并移除（交互一致），输出方式每次弹窗现选；设置页「默认输出方式」策略保留（覆盖/另存时压缩仍不弹窗直跑，净化弹窗每次弹但预选默认值）**。改动：D14/UI 规格 v1.4/任务书 M6-T2·M7-T3 文档同步；代码侧 MetadataSanitizeDialog/CompressConfirmDialog 删选框 UI，onConfirm 签名去 remember 参数，GalleryViewModel.enqueueSanitizeBatch/DetailViewModel.confirmSanitize/CompressLaunchViewModel.launch 去记忆写设置逻辑，CompressLaunchDialog 直跑分支 remember=false 恒值简化 | 待真机复验弹窗无选框 |
 
 ### 9.4 AC 验收记录（M7-T3 填写）
 

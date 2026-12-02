@@ -235,7 +235,7 @@ fun DetailScreen(
             defaultMode = com.chenxiao.myphoto.data.settings.CompressOutputMode.SAVE_AS,
             rawExport = true,
             rawPreviewSize = viewModel.rawPreviewSize(item),
-            onConfirm = { mode, _, _ ->
+            onConfirm = { _, _ ->
                 val dir = File(item.path).parentFile ?: File("/sdcard/DCIM")
                 val out = File(dir, "${File(item.path).nameWithoutExtension}_export.jpg")
                 exportScope.launch {
@@ -283,8 +283,8 @@ fun DetailScreen(
                 ?: com.chenxiao.myphoto.data.settings.CompressOutputMode.ASK,
             supported = detect.dispatch !=
                 com.chenxiao.myphoto.media.metadata.SanitizePipeline.Dispatch.UNSUPPORTED,
-            onConfirm = { keepGps, keepThumbnail, mode, remember ->
-                viewModel.confirmSanitize(keepGps, keepThumbnail, mode, remember)
+            onConfirm = { keepGps, keepThumbnail, mode ->
+                viewModel.confirmSanitize(keepGps, keepThumbnail, mode)
             },
             onDismiss = viewModel::dismissSanitize
         )

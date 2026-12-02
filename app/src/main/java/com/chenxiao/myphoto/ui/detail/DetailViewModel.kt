@@ -200,10 +200,11 @@ class DetailViewModel @Inject constructor(
 
     /**
      * M7-T3：执行净化（IO）。验证失败 → success=false、原文件不动；
-     * 输出方式三态复用 §16.8（requestedMode=null 时按设置默认，ASK 兜底 SAVE_AS）。
-     * 成功后：覆盖模式同步索引 sizeBytes；记住此方式 → 写默认输出方式（D14 同口径）。
+     * 输出方式二态复用 §16.8 落盘语义（requestedMode=null 时按设置默认，ASK 兜底 SAVE_AS）。
+     * 成功后：覆盖模式同步索引 sizeBytes。
+     * 输出方式每次弹窗现选（UI 规格 v1.4 走查裁决：「记住此方式」选框已移除，不写设置默认）。
      */
-    fun confirmSanitize(keepGps: Boolean, keepThumbnail: Boolean, mode: CompressOutputMode, remember: Boolean) {
+    fun confirmSanitize(keepGps: Boolean, keepThumbnail: Boolean, mode: CompressOutputMode) {
         val item = _sanitizeTarget.value ?: return
         sanitizeJob?.cancel()
         sanitizeJob = viewModelScope.launch {
@@ -217,7 +218,6 @@ class DetailViewModel @Inject constructor(
                 if (result.outputPath == item.path) {
                     repository.updateSize(item.id, result.afterBytes)
                 }
-                if (remember) settings.setCompressOutputMode(mode)
             }
             _sanitizeResult.value = result
             _sanitizeTarget.value = null
@@ -227,7 +227,7 @@ class DetailViewModel @Inject constructor(
 
     fun clearSanitizeResult() { _sanitizeResult.value = null }
 
-    /** M7-T3：净化输出方式默认（复用压缩 D14 三态设置；弹窗「记住此方式」也写这里） */
+    /** M7-T3：净化输出方式默认（复用压缩 D14 三态设置，作弹窗预选） */
     fun sanitizeDefaultMode(): CompressOutputMode = settings.compressOutputModeSync()
 
     private fun loadExif(itemId: Long) {

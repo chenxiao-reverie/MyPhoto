@@ -35,11 +35,12 @@ import com.chenxiao.myphoto.ui.theme.TypeTokens
 import com.chenxiao.myphoto.ui.theme.myPhoto
 
 /**
- * MetadataSanitizeDialog（UI 规格 v1.3，M7-T3）：
+ * MetadataSanitizeDialog（UI 规格 v1.4，M7-T3）：
  * - **检测摘要卡**：发现哪些元数据段（XMP / IPTC / C2PA / GPS / 缩略图 / MakerNotes / Software / 注释…），
  *   读取用 SegmentInventory（自研，替代 metadata-extractor）；
  * - **GPS / 缩略图开关**（默认关 = 去除，方案书 §16.9）；
- * - **输出三态复用 §16.8**：覆盖原图（原图进回收站可逆）/ 另存副本 +「记住此方式」勾选；
+ * - **输出二态（覆盖/另存）每次弹窗现选**：预选为设置页默认输出方式（D14；
+ *   「记住此方式」选框已按 2026-12-02 真机走查裁决移除——记忆功能下线）；
  * - 合规文案：只承诺「移除清单内的元数据段」，不承诺「抹掉 AI 痕迹/完全匿名」。
  */
 @Composable
@@ -52,7 +53,7 @@ fun MetadataSanitizeDialog(
     defaultKeepThumbnail: Boolean,
     defaultMode: CompressOutputMode,
     supported: Boolean,
-    onConfirm: (keepGps: Boolean, keepThumbnail: Boolean, mode: CompressOutputMode, remember: Boolean) -> Unit,
+    onConfirm: (keepGps: Boolean, keepThumbnail: Boolean, mode: CompressOutputMode) -> Unit,
     onDismiss: () -> Unit
 ) {
     val ink = myPhoto()
@@ -62,7 +63,6 @@ fun MetadataSanitizeDialog(
     var mode by remember(defaultMode) {
         mutableStateOf(if (defaultMode in destinations) defaultMode else CompressOutputMode.SAVE_AS)
     }
-    var remember by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -138,7 +138,7 @@ fun MetadataSanitizeDialog(
                         onChecked = { keepThumbnail = it }
                     )
 
-                    // ---- 输出方式（复用 §16.8 压缩三态语义）----
+                    // ---- 输出方式（复用 §16.8 落盘语义；每次弹窗现选，预选为设置默认）----
                     Spacer(Modifier.height(10.dp))
                     Text("输出方式", style = TypeTokens.section.copy(color = ink.textPrimary))
                     destinations.forEach { option ->
@@ -169,21 +169,6 @@ fun MetadataSanitizeDialog(
                             style = TypeTokens.meta.copy(color = ink.textSecondary)
                         )
                     }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { remember = !remember },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = remember,
-                            onCheckedChange = { remember = it },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = ink.accent,
-                                uncheckedColor = ink.textSecondary
-                            )
-                        )
-                        Text("记住此方式，不再提醒", style = TypeTokens.body.copy(color = ink.textPrimary))
-                    }
                 }
 
                 Spacer(Modifier.height(14.dp))
@@ -195,7 +180,7 @@ fun MetadataSanitizeDialog(
                     TextButton(onClick = onDismiss) {
                         Text("取消", style = TypeTokens.body.copy(color = ink.textSecondary))
                     }
-                    TextButton(onClick = { onConfirm(keepGps, keepThumbnail, mode, remember) }) {
+                    TextButton(onClick = { onConfirm(keepGps, keepThumbnail, mode) }) {
                         Text("开始净化", style = TypeTokens.section.copy(color = ink.accent))
                     }
                 }

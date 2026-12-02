@@ -298,14 +298,13 @@ fun GalleryScreen(
                 defaultMode = defaultMode
                     ?: com.chenxiao.myphoto.data.settings.CompressOutputMode.ASK,
                 supported = true,
-                onConfirm = { keepGps, keepThumbnail, mode, remember ->
+                onConfirm = { keepGps, keepThumbnail, mode ->
                     showSanitizeDialog = false
                     viewModel.enqueueSanitizeBatch(
                         sanitizeItems,
                         keepGps = keepGps,
                         keepThumbnail = keepThumbnail,
-                        mode = mode,
-                        remember = remember
+                        mode = mode
                     )
                 },
                 onDismiss = { showSanitizeDialog = false }

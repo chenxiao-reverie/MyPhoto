@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -38,8 +36,9 @@ import com.chenxiao.myphoto.ui.theme.myPhoto
 
 /**
  * CompressConfirmDialog（UI 规格 §5，M6-T2 D14）：
- * **只列两种落盘方式（覆盖原图 / 另存副本）** +「记住此方式，不再提醒」+ 模板 chips（pinned 优先）。
+ * **只列两种落盘方式（覆盖原图 / 另存副本）** + 模板 chips（pinned 优先）。
  * 「每次询问」是设置页的默认值策略，不是输出方式——默认非「每次询问」时本弹窗不出现。
+ * 「记住此方式」选框已按 2026-12-02 真机走查裁决移除（UI 规格 v1.4）——输出方式每次弹窗现选。
  * 覆盖模式提示「原图将移入回收站，可恢复」。取消/确认文字钮，项目令牌风格。
  */
 @Composable
@@ -49,7 +48,7 @@ fun CompressConfirmDialog(
     defaultTemplateId: Long? = null,
     rawExport: Boolean = false,
     rawPreviewSize: String? = null,
-    onConfirm: (mode: CompressOutputMode, remember: Boolean, templateId: Long?) -> Unit,
+    onConfirm: (mode: CompressOutputMode, templateId: Long?) -> Unit,
     onDismiss: () -> Unit
 ) {
     val ink = myPhoto()
@@ -60,7 +59,6 @@ fun CompressConfirmDialog(
             if (defaultMode in destinations) defaultMode else CompressOutputMode.SAVE_AS
         )
     }
-    var remember by remember { mutableStateOf(false) }
     var templateId by remember(defaultTemplateId) { mutableStateOf(defaultTemplateId) }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -121,30 +119,6 @@ fun CompressConfirmDialog(
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { remember = !remember },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = remember,
-                            onCheckedChange = { remember = it },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = ink.accent,
-                                uncheckedColor = ink.textSecondary
-                            )
-                        )
-                        Text(
-                            "记住此方式，不再提醒",
-                            style = TypeTokens.body.copy(color = ink.textPrimary)
-                        )
-                    }
-                    if (remember) {
-                        Text(
-                            "下次按「${mode.label}」直接执行，不再弹窗；可在设置中改回「每次询问」",
-                            style = TypeTokens.meta.copy(color = ink.textSecondary)
-                        )
-                    }
-
                     if (!rawExport) {
                         Spacer(Modifier.height(10.dp))
                         Text("压缩模板", style = TypeTokens.section.copy(color = ink.textPrimary))
@@ -183,7 +157,7 @@ fun CompressConfirmDialog(
                         Text("取消", style = TypeTokens.body.copy(color = ink.textSecondary))
                     }
                     TextButton(
-                        onClick = { onConfirm(mode, remember, templateId) },
+                        onClick = { onConfirm(mode, templateId) },
                         enabled = rawExport || templateId != null
                     ) {
                         Text(

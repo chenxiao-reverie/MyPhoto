@@ -12,10 +12,9 @@ import com.chenxiao.myphoto.data.db.MediaItem
 import com.chenxiao.myphoto.data.settings.CompressOutputMode
 
 /**
- * 压缩启动器（M6-T4/T5，对齐 UI 规格 §5）：
- * - 设置默认方式 = 每次询问 → 弹 CompressConfirmDialog（覆盖/另存 + 记住勾选 + 模板 chips）；
- * - 设置默认方式 = 覆盖/另存 → **不弹窗**，直接按默认方式入队执行；
- * - 勾「记住此方式」→ 落盘方式写为默认，后续不再弹窗。
+ * 压缩启动器（M6-T4/T5，对齐 UI 规格 §5 / v1.4 走查裁决）：
+ * - 设置默认方式 = 每次询问 → 弹 CompressConfirmDialog（覆盖/另存 + 模板 chips，输出方式每次现选）；
+ * - 设置默认方式 = 覆盖/另存 → **不弹窗**，直接按默认方式入队执行。
  * 宿主只需提供选中 MediaItem；模板/设置/队列由共享 VM 提供，P1/P3/P5 共用。
  */
 @Composable
@@ -39,7 +38,6 @@ fun CompressLaunchDialog(
             vm.launch(
                 items = items,
                 mode = mode,
-                remember = false,
                 templateId = defaultTemplate?.id,
                 templateName = defaultTemplate?.name ?: "默认模板"
             )
@@ -53,11 +51,10 @@ fun CompressLaunchDialog(
             templates = templates,
             defaultMode = mode,
             defaultTemplateId = defaultTemplate?.id,
-            onConfirm = { chosen, remember, templateId ->
+            onConfirm = { chosen, templateId ->
                 vm.launch(
                     items = items,
                     mode = chosen,
-                    remember = remember,
                     templateId = templateId,
                     templateName = templates.firstOrNull { it.id == templateId }?.name ?: "默认模板"
                 )

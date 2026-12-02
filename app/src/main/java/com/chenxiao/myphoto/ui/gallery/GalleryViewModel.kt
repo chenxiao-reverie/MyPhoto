@@ -251,17 +251,16 @@ class GalleryViewModel @Inject constructor(
     /**
      * 批量入队净化（任务类型 SANITIZE，复用 CompressWorker 串行队列，方案书 §16.9）。
      * 不支持格式（RAW/HEIC/视频/GIF 等）跳过并提示；keepGps/keepThumbnail=null → 执行时用设置默认。
+     * 输出方式每次弹窗现选（UI 规格 v1.4 走查裁决：「记住此方式」选框已移除，不写设置默认）。
      */
     fun enqueueSanitizeBatch(
         items: List<MediaItem>,
         keepGps: Boolean?,
         keepThumbnail: Boolean?,
-        mode: CompressOutputMode,
-        remember: Boolean
+        mode: CompressOutputMode
     ) {
         if (items.isEmpty()) return
         viewModelScope.launch {
-            if (remember && mode != CompressOutputMode.ASK) settings.setCompressOutputMode(mode)
             val resolved = com.chenxiao.myphoto.data.compress.CompressOutputPolicy.resolveMode(mode, settings.compressOutputModeSync())
             val now = System.currentTimeMillis()
             val supported = ArrayList<CompressTask>()
