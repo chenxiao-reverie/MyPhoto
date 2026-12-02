@@ -43,9 +43,13 @@ class CompressTaskStore @Inject constructor(@ApplicationContext context: Context
         _current.value = _tasks.value.firstOrNull { it.id == id }
     }
 
-    fun markSuccess(id: Long, afterBytes: Long) {
+    fun markSuccess(id: Long, afterBytes: Long, removedSummary: List<String> = emptyList()) {
         update(_tasks.value.map {
-            if (it.id == id) it.copy(status = CompressTask.STATUS_SUCCESS, afterBytes = afterBytes) else it
+            if (it.id == id) it.copy(
+                status = CompressTask.STATUS_SUCCESS,
+                afterBytes = afterBytes,
+                removedSummary = removedSummary
+            ) else it
         })
         if (_current.value?.id == id) _current.value = null
     }

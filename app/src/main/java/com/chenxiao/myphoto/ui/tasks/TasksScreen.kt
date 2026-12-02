@@ -92,14 +92,23 @@ private fun TaskRow(task: CompressTask, isCurrent: Boolean, onRetry: (() -> Unit
         CompressTask.STATUS_FAILED -> "失败：${task.error ?: "未知原因"}"
         else -> task.status
     }
+    // M7-T4：净化结果行「已移除 XMP/IPTC/…（−38 KB）」；压缩行保持「原 → 新（省 X）」
+    val resultLine = when {
+        task.type == CompressTask.TYPE_SANITIZE && task.status == CompressTask.STATUS_SUCCESS -> {
+            val removed = task.removedSummary.joinToString(" / ").ifEmpty { "元数据" }
+            "已移除 $removed（−${Format.bytes(task.savedBytes)}）"
+        }
+        task.afterBytes > 0 -> {
+            "${Format.bytes(task.beforeBytes)} → ${Format.bytes(task.afterBytes)}（省 ${Format.bytes(task.savedBytes)}）"
+        }
+        else -> status
+    }
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
         Text(task.fileName, style = TypeTokens.body.copy(color = ink.textPrimary), maxLines = 1)
         Spacer(Modifier.height(3.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (task.afterBytes > 0) {
-                    "${Format.bytes(task.beforeBytes)} → ${Format.bytes(task.afterBytes)}（省 ${Format.bytes(task.savedBytes)}）"
-                } else status,
+                resultLine,
                 style = TypeTokens.meta.copy(
                     color = if (task.status == CompressTask.STATUS_FAILED) ink.danger else ink.textSecondary
                 ),

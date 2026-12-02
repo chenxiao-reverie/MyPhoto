@@ -164,6 +164,21 @@ fun DetailScreen(
                                     rawExportTarget = current
                                 }
                             )
+                            // M7-T3：RAW 净化禁用并提示（方案书 §16.9 范围排除）
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "元数据净化…（暂不支持）",
+                                        style = TypeTokens.body.copy(color = ink.textSecondary)
+                                    )
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    exportScope.launch {
+                                        snackbar.showSnackbar("RAW 文件不参与净化（重编码会毁数据）")
+                                    }
+                                }
+                            )
                         } else if (current != null) {
                             androidx.compose.material3.DropdownMenuItem(
                                 text = {
@@ -172,6 +187,31 @@ fun DetailScreen(
                                 onClick = {
                                     menuOpen = false
                                     compressTarget = listOf(current)
+                                }
+                            )
+                            // M7-T3：元数据净化（HEIC 等不支持格式 → 禁用并提示）
+                            val sanitizeSupported =
+                                viewModel.sanitizeDispatch(current) !=
+                                    com.chenxiao.myphoto.media.metadata.SanitizePipeline.Dispatch.UNSUPPORTED
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (sanitizeSupported) "元数据净化…"
+                                        else "元数据净化…（暂不支持）",
+                                        style = TypeTokens.body.copy(
+                                            color = if (sanitizeSupported) ink.textPrimary else ink.textSecondary
+                                        )
+                                    )
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    if (sanitizeSupported) {
+                                        viewModel.openSanitize(current)
+                                    } else {
+                                        exportScope.launch {
+                                            snackbar.showSnackbar("该格式暂不支持净化（一期仅 JPEG/PNG/WebP）")
+                                        }
+                                    }
                                 }
                             )
                         }
@@ -217,6 +257,54 @@ fun DetailScreen(
             onDismiss = { compressTarget = emptyList() }
         )
     }
+
+    // ---- M7-T3 元数据净化：检测完成 → MetadataSanitizeDialog（摘要卡 + 开关 + 三态）----
+    val sanitizeTarget by viewModel.sanitizeTarget.collectAsState()
+    val sanitizeDetect by viewModel.sanitizeDetect.collectAsState()
+    val sanitizeResult by viewModel.sanitizeResult.collectAsState()
+    val keepGpsDefault by viewModel.sanitizeKeepGps.collectAsState(initial = false)
+    val keepThumbDefault by viewModel.sanitizeKeepThumbnail.collectAsState(initial = false)
+    val defaultOutputMode by viewModel.sanitizeOutputMode.collectAsState(initial = null)
+
+    if (sanitizeTarget != null && sanitizeDetect != null) {
+        val target = sanitizeTarget!!
+        val detect = sanitizeDetect!!
+        com.chenxiao.myphoto.ui.components.MetadataSanitizeDialog(
+            fileName = target.fileName,
+            inventory = detect.inventory
+                ?: com.chenxiao.myphoto.media.metadata.SegmentInventory.Inventory(
+                    com.chenxiao.myphoto.media.metadata.SegmentInventory.Format.UNKNOWN,
+                    emptyList(), false, false, false, false, false, 0L
+                ),
+            willRemove = detect.willRemove,
+            defaultKeepGps = keepGpsDefault,
+            defaultKeepThumbnail = keepThumbDefault,
+            defaultMode = defaultOutputMode
+                ?: com.chenxiao.myphoto.data.settings.CompressOutputMode.ASK,
+            supported = detect.dispatch !=
+                com.chenxiao.myphoto.media.metadata.SanitizePipeline.Dispatch.UNSUPPORTED,
+            onConfirm = { keepGps, keepThumbnail, mode, remember ->
+                viewModel.confirmSanitize(keepGps, keepThumbnail, mode, remember)
+            },
+            onDismiss = viewModel::dismissSanitize
+        )
+    }
+
+    // 净化结果反馈（Snackbar）
+    LaunchedEffect(sanitizeResult) {
+        sanitizeResult?.let { r ->
+            snackbar.showSnackbar(
+                if (r.success) {
+                    val removed = r.removedSummary.joinToString("、").ifEmpty { "无" }
+                    "已移除 $removed（省 ${com.chenxiao.myphoto.ui.common.Format.bytes(r.savedBytes)}）"
+                } else {
+                    "净化失败：${r.error ?: "未知原因"}，原文件未改动"
+                }
+            )
+            viewModel.clearSanitizeResult()
+        }
+    }
+
     com.chenxiao.myphoto.ui.components.MyPhotoSnackbarHost(
         hostState = snackbar,
         modifier = Modifier.fillMaxWidth()

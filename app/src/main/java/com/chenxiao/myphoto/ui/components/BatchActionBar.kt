@@ -17,15 +17,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -116,7 +122,7 @@ fun ConfirmDialog(
 
 /**
  * BatchActionBar（UI 规格 §5）：深色浮条 #26251F 圆角 16，悬浮底部 16dp；
- * 左「已选 N 项 · 全选」，右操作按钮组（由调用方按来源传入）+ 次按钮「取消」。
+ * 左「已选 N 项 · 全选」，右操作按钮组（由调用方按来源传入）+ 溢出菜单（M7「元数据净化」）+ 次按钮「取消」。
  */
 @Composable
 fun BatchActionBar(
@@ -124,9 +130,12 @@ fun BatchActionBar(
     onSelectAll: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
-    actions: @Composable () -> Unit
+    actions: @Composable () -> Unit,
+    /** M7-T3：溢出菜单「元数据净化」点击；null = 不显示溢出菜单（回收站来源不显示） */
+    onOverflowSanitize: (() -> Unit)? = null
 ) {
     val ink = myPhoto()
+    var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -154,6 +163,31 @@ fun BatchActionBar(
         }
         Spacer(Modifier.weight(1f))
         actions()
+        if (onOverflowSanitize != null) {
+            androidx.compose.material3.IconButton(onClick = { menuOpen = true }) {
+                Icon(
+                    Icons.Outlined.MoreVert,
+                    contentDescription = "更多",
+                    tint = ink.onBatchBar,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            androidx.compose.material3.DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+                containerColor = ink.surface
+            ) {
+                androidx.compose.material3.DropdownMenuItem(
+                    text = {
+                        Text("元数据净化", style = TypeTokens.body.copy(color = ink.textPrimary))
+                    },
+                    onClick = {
+                        menuOpen = false
+                        onOverflowSanitize()
+                    }
+                )
+            }
+        }
         TextButton(onClick = onCancel) {
             Text("取消", style = TypeTokens.body, color = ink.onBatchBar)
         }

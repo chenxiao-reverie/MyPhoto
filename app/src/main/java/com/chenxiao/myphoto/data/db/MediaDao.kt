@@ -59,6 +59,10 @@ interface MediaDao {
     @Query("SELECT id FROM media_items WHERE path = :path LIMIT 1")
     suspend fun findIdByPath(path: String): Long?
 
+    /** M7-T3：净化/压缩落盘后同步 sizeBytes（覆盖模式体积变化） */
+    @Query("UPDATE media_items SET sizeBytes = :sizeBytes WHERE id = :id")
+    suspend fun updateSize(id: Long, sizeBytes: Long): Int
+
     // ---- 回收站（M4-T1 恢复 / 彻底删除）----
     @Query("SELECT * FROM media_items WHERE trashed = 1 ORDER BY trashedAt DESC")
     fun observeTrashed(): Flow<List<MediaItem>>

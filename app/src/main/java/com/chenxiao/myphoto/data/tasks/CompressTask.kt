@@ -14,7 +14,7 @@ data class CompressTask(
     val fileName: String,
     val mediaItemId: Long = 0,                 // Room id（覆盖模式原图进回收站需要）
     val category: String = "",                 // MediaItem.category（图片/视频分派）
-    val type: String = TYPE_COMPRESS,         // COMPRESS | SANITIZE（M7 预留）
+    val type: String = TYPE_COMPRESS,         // COMPRESS | SANITIZE（M7 净化复用同一队列）
     val templateName: String = "",
     val templateId: Long = 0,                  // compress_templates.id
     val status: String = STATUS_QUEUED,       // QUEUED | RUNNING | SUCCESS | FAILED
@@ -22,6 +22,11 @@ data class CompressTask(
     val afterBytes: Long = 0,
     val error: String? = null,
     val outputMode: String = "",
+    /** SANITIZE 专用：已移除元数据摘要（如 "XMP、IPTC、MakerNotes、GPS 定位"），任务中心结果行展示 */
+    val removedSummary: List<String> = emptyList(),
+    /** SANITIZE 专用：GPS/缩略图开关（null = 执行时用设置默认）。详情页单张走交互式弹窗不入队，仅批量入队携带 */
+    val keepGps: Boolean? = null,
+    val keepThumbnail: Boolean? = null,
     val createdAt: Long = 0
 ) {
     val savedBytes: Long get() = (beforeBytes - afterBytes).coerceAtLeast(0)

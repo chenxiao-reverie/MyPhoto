@@ -95,6 +95,9 @@ fun GalleryScreen(
     var showFilterSheet by remember { mutableStateOf(false) }
     var showCompressDialog by remember { mutableStateOf(false) }
     var compressItems by remember { mutableStateOf<List<com.chenxiao.myphoto.data.db.MediaItem>>(emptyList()) }
+    // M7-T3 批量净化：选中项 → 检测摘要弹窗（复用 MetadataSanitizeDialog）→ 确认入队 SANITIZE
+    var showSanitizeDialog by remember { mutableStateOf(false) }
+    var sanitizeItems by remember { mutableStateOf<List<com.chenxiao.myphoto.data.db.MediaItem>>(emptyList()) }
     val compressScope = androidx.compose.runtime.rememberCoroutineScope()
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
@@ -192,7 +195,7 @@ fun GalleryScreen(
             }
         }
 
-        // ---- 多选 BatchActionBar（M2-T3）：压缩占位禁用 + 移入回收站 + 取消 ----
+        // ---- 多选 BatchActionBar（M2-T3）：压缩占位禁用 + 移入回收站 + 取消；溢出菜单「元数据净化」（M7-T3）----
         if (selectionMode) {
             MyPhotoSnackbarHost(
                 hostState = snackbarHostState,
@@ -226,6 +229,12 @@ fun GalleryScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     BatchDangerButton(label = "移入回收站", onClick = viewModel::moveSelectedToTrash)
+                },
+                onOverflowSanitize = {
+                    compressScope.launch {
+                        sanitizeItems = viewModel.selectedItems()
+                        showSanitizeDialog = sanitizeItems.isNotEmpty()
+                    }
                 }
             )
         } else {
@@ -264,6 +273,44 @@ fun GalleryScreen(
                 viewModel.clearSelectionAfterCompress()
             }
         )
+    }
+    // ---- M7-T3 批量净化：检测摘要弹窗（多文件聚合摘要：合并各文件检测项）→ 确认入队 ----
+    if (showSanitizeDialog && sanitizeItems.isNotEmpty()) {
+        var batchInventory by remember {
+            mutableStateOf<com.chenxiao.myphoto.media.metadata.SegmentInventory.Inventory?>(null)
+        }
+        var batchWillRemove by remember { mutableStateOf<List<String>>(emptyList()) }
+        LaunchedEffect(Unit) {
+            // 聚合检测摘要（IO，首个支持格式文件的明细 + 全部文件移除项并集）
+            val inv = viewModel.batchSanitizeDetect(sanitizeItems)
+            batchInventory = inv.inventory
+            batchWillRemove = inv.willRemove
+        }
+        val inv = batchInventory
+        val defaultMode by viewModel.sanitizeOutputMode.collectAsState(initial = null)
+        if (inv != null) {
+            com.chenxiao.myphoto.ui.components.MetadataSanitizeDialog(
+                fileName = "批量净化 ${sanitizeItems.size} 项",
+                inventory = inv,
+                willRemove = batchWillRemove,
+                defaultKeepGps = false,
+                defaultKeepThumbnail = false,
+                defaultMode = defaultMode
+                    ?: com.chenxiao.myphoto.data.settings.CompressOutputMode.ASK,
+                supported = true,
+                onConfirm = { keepGps, keepThumbnail, mode, remember ->
+                    showSanitizeDialog = false
+                    viewModel.enqueueSanitizeBatch(
+                        sanitizeItems,
+                        keepGps = keepGps,
+                        keepThumbnail = keepThumbnail,
+                        mode = mode,
+                        remember = remember
+                    )
+                },
+                onDismiss = { showSanitizeDialog = false }
+            )
+        }
     }
 }
 

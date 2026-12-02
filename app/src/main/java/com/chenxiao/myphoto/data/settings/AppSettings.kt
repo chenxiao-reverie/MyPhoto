@@ -45,6 +45,17 @@ interface AppSettings {
     fun compressSaveLocationSync(): CompressSaveLocation
     suspend fun setCompressSaveLocation(location: CompressSaveLocation)
 
+    // ---- M7 元数据净化开关（方案书 §16.9：与压缩输出方式同组）----
+    /** 净化时保留 GPS（默认 false = 去除） */
+    val sanitizeKeepGps: Flow<Boolean>
+    fun sanitizeKeepGpsSync(): Boolean
+    suspend fun setSanitizeKeepGps(keep: Boolean)
+
+    /** 净化时保留 IFD1 缩略图（默认 false = 去除） */
+    val sanitizeKeepThumbnail: Flow<Boolean>
+    fun sanitizeKeepThumbnailSync(): Boolean
+    suspend fun setSanitizeKeepThumbnail(keep: Boolean)
+
     companion object {
         const val DEFAULT_DAYS = 30
         val OPTIONS: List<Int?> = listOf(7, 30, 90, null)
@@ -142,6 +153,36 @@ class SharedPrefsAppSettings @Inject constructor(
         prefs.edit().putString(KEY_COMPRESS_SAVE_LOC, location.store).apply()
     }
 
+    override val sanitizeKeepGps: Flow<Boolean> = callbackFlow {
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_SANITIZE_GPS) trySend(prefs.getBoolean(key, false))
+        }
+        prefs.registerOnSharedPreferenceChangeListener(l)
+        trySend(prefs.getBoolean(KEY_SANITIZE_GPS, false))
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(l) }
+    }
+
+    override fun sanitizeKeepGpsSync(): Boolean = prefs.getBoolean(KEY_SANITIZE_GPS, false)
+
+    override suspend fun setSanitizeKeepGps(keep: Boolean) {
+        prefs.edit().putBoolean(KEY_SANITIZE_GPS, keep).apply()
+    }
+
+    override val sanitizeKeepThumbnail: Flow<Boolean> = callbackFlow {
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_SANITIZE_THUMB) trySend(prefs.getBoolean(key, false))
+        }
+        prefs.registerOnSharedPreferenceChangeListener(l)
+        trySend(prefs.getBoolean(KEY_SANITIZE_THUMB, false))
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(l) }
+    }
+
+    override fun sanitizeKeepThumbnailSync(): Boolean = prefs.getBoolean(KEY_SANITIZE_THUMB, false)
+
+    override suspend fun setSanitizeKeepThumbnail(keep: Boolean) {
+        prefs.edit().putBoolean(KEY_SANITIZE_THUMB, keep).apply()
+    }
+
     private fun readRetention(): Int? {
         if (!prefs.contains(KEY_RETENTION)) return AppSettings.DEFAULT_DAYS
         val v = prefs.getInt(KEY_RETENTION, FOREVER)
@@ -154,6 +195,8 @@ class SharedPrefsAppSettings @Inject constructor(
         const val KEY_LAST_NOTICE = "trash_last_expiring_notice_at"
         const val KEY_COMPRESS_MODE = "compress_output_mode"
         const val KEY_COMPRESS_SAVE_LOC = "compress_save_location"
+        const val KEY_SANITIZE_GPS = "sanitize_keep_gps"
+        const val KEY_SANITIZE_THUMB = "sanitize_keep_thumbnail"
         const val FOREVER = -1
     }
 }

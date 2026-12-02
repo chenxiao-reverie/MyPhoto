@@ -1,5 +1,6 @@
 package com.chenxiao.myphoto.ui.gallery
 
+import android.content.Context
 import android.os.Environment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,6 +9,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.insertSeparators
 import androidx.paging.map
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.chenxiao.myphoto.data.db.MediaItem
@@ -18,8 +20,16 @@ import com.chenxiao.myphoto.data.repository.FilterRepository
 import com.chenxiao.myphoto.data.repository.MediaRepository
 import com.chenxiao.myphoto.data.repository.TrashRepository
 import com.chenxiao.myphoto.data.scanner.ScanScheduler
+import com.chenxiao.myphoto.data.settings.CompressOutputMode
+import com.chenxiao.myphoto.data.tasks.CompressTask
+import com.chenxiao.myphoto.data.tasks.CompressTaskStore
+import com.chenxiao.myphoto.media.metadata.ExifRebuilder
+import com.chenxiao.myphoto.media.metadata.SanitizePipeline
+import com.chenxiao.myphoto.media.metadata.SegmentInventory
 import com.chenxiao.myphoto.worker.ScanWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,11 +45,14 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 
 /**
  * 相册主页 VM（P1）：权限态 / 扫描进度 / 日期分组网格 / 底栏回收站圆点 /
  * 筛选条件（M2-T1）/ 批量多选（M2-T3）/ 胶囊行一键应用（M2-T4）。
+ * M7-T3：+ 批量元数据净化（入队 SANITIZE 走 CompressWorker 串行队列）。
  */
 @HiltViewModel
 class GalleryViewModel @Inject constructor(
@@ -47,6 +60,10 @@ class GalleryViewModel @Inject constructor(
     private val filterRepository: FilterRepository,
     private val trashRepository: TrashRepository,
     private val scanScheduler: ScanScheduler,
+    private val taskStore: CompressTaskStore,
+    private val sanitizePipeline: SanitizePipeline,
+    private val settings: com.chenxiao.myphoto.data.settings.AppSettings,
+    @ApplicationContext private val appContext: Context,
     workManager: WorkManager
 ) : ViewModel() {
 
@@ -197,6 +214,91 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
+    // ---- M7-T3 批量元数据净化（批量栏溢出菜单「元数据净化」）----
+
+    /** 批量净化检测摘要（弹窗聚合卡：代表明细 + 全部文件移除项并集） */
+    data class BatchDetect(
+        val inventory: com.chenxiao.myphoto.media.metadata.SegmentInventory.Inventory,
+        val willRemove: List<String>
+    )
+
+    /** 输出方式默认（弹窗预选，复用压缩 D14 三态设置） */
+    val sanitizeOutputMode = settings.compressOutputMode
+
+    /** 聚合检测（IO）：首个支持格式文件的明细 + 全部文件预判移除项并集 */
+    suspend fun batchSanitizeDetect(items: List<MediaItem>): BatchDetect =
+        withContext(Dispatchers.IO) {
+            var representative: SegmentInventory.Inventory? = null
+            val removed = LinkedHashSet<String>()
+            for (item in items) {
+                if (sanitizePipeline.dispatchOf(item) == SanitizePipeline.Dispatch.UNSUPPORTED) continue
+                val inv = sanitizePipeline.detectSummary(File(item.path))
+                if (representative == null) representative = inv
+                val fields = if (sanitizePipeline.dispatchOf(item) == SanitizePipeline.Dispatch.JPEG) {
+                    ExifRebuilder.readFields(File(item.path))
+                } else null
+                removed += SanitizePipeline.previewRemovals(inv, SanitizePipeline.dispatchOf(item.ext, item.category), fields)
+            }
+            BatchDetect(
+                representative ?: SegmentInventory.Inventory(
+                    SegmentInventory.Format.UNKNOWN,
+                    emptyList(), false, false, false, false, false, 0L
+                ),
+                removed.toList()
+            )
+        }
+
+    /**
+     * 批量入队净化（任务类型 SANITIZE，复用 CompressWorker 串行队列，方案书 §16.9）。
+     * 不支持格式（RAW/HEIC/视频/GIF 等）跳过并提示；keepGps/keepThumbnail=null → 执行时用设置默认。
+     */
+    fun enqueueSanitizeBatch(
+        items: List<MediaItem>,
+        keepGps: Boolean?,
+        keepThumbnail: Boolean?,
+        mode: CompressOutputMode,
+        remember: Boolean
+    ) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            if (remember && mode != CompressOutputMode.ASK) settings.setCompressOutputMode(mode)
+            val resolved = com.chenxiao.myphoto.data.compress.CompressOutputPolicy.resolveMode(mode, settings.compressOutputModeSync())
+            val now = System.currentTimeMillis()
+            val supported = ArrayList<CompressTask>()
+            var skipped = 0
+            for (item in items) {
+                if (sanitizePipeline.dispatchOf(item) == SanitizePipeline.Dispatch.UNSUPPORTED) {
+                    skipped++
+                    continue
+                }
+                supported += CompressTask(
+                    id = now + item.id,
+                    sourcePath = item.path,
+                    fileName = item.fileName,
+                    mediaItemId = item.id,
+                    category = item.category,
+                    type = CompressTask.TYPE_SANITIZE,
+                    status = CompressTask.STATUS_QUEUED,
+                    beforeBytes = item.sizeBytes,
+                    outputMode = resolved.store,
+                    keepGps = keepGps,
+                    keepThumbnail = keepThumbnail,
+                    templateName = "元数据净化",
+                    createdAt = now
+                )
+            }
+            taskStore.enqueue(supported)
+            WorkManager.getInstance(appContext).enqueue(
+                OneTimeWorkRequestBuilder<com.chenxiao.myphoto.worker.CompressWorker>().build()
+            )
+            _selectedIds.value = emptySet()
+            _messages.tryEmit(
+                if (skipped > 0) "已入队净化 ${supported.size} 项；跳过不支持格式 $skipped 项（RAW/HEIC/视频等）"
+                else "已入队净化 ${supported.size} 项"
+            )
+        }
+    }
+
     init {
         // 冷启动已授权 → 自动增量扫描（M1-T4：扫描期间 UI 可用）
         if (_hasPermission.value) scanScheduler.ensureScan()
@@ -214,5 +316,51 @@ class GalleryViewModel @Inject constructor(
     /** 下拉增量刷新（P1 §7 手势表） */
     fun refresh() {
         scanScheduler.ensureScan()
+    }
+
+    // ---- M7-T3 批量净化（批量栏溢出菜单「元数据净化」）----
+
+    /**
+     * 批量入队净化（任务类型 SANITIZE，复用 CompressWorker 串行队列，方案书 §16.9）。
+     * 不支持的格式（RAW/HEIC/视频/GIF）跳过并入 Snackbar 提示；
+     * 输出方式：settings 默认（ASK 兜底 SAVE_AS，绝不静默覆盖）；GPS/缩略图开关默认值。
+     */
+    fun enqueueSanitize(items: List<MediaItem>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            val mode = settings.compressOutputModeSync()
+            val resolved = com.chenxiao.myphoto.data.compress.CompressOutputPolicy.resolveMode(mode, mode)
+            val now = System.currentTimeMillis()
+            val supported = ArrayList<CompressTask>()
+            var skipped = 0
+            for (item in items) {
+                if (sanitizePipeline.dispatchOf(item) == SanitizePipeline.Dispatch.UNSUPPORTED) {
+                    skipped++
+                    continue
+                }
+                supported += CompressTask(
+                    id = now + item.id,
+                    sourcePath = item.path,
+                    fileName = item.fileName,
+                    mediaItemId = item.id,
+                    category = item.category,
+                    type = CompressTask.TYPE_SANITIZE,
+                    status = CompressTask.STATUS_QUEUED,
+                    beforeBytes = item.sizeBytes,
+                    outputMode = resolved.store,
+                    templateName = "元数据净化",
+                    createdAt = now
+                )
+            }
+            taskStore.enqueue(supported)
+            WorkManager.getInstance(appContext).enqueue(
+                OneTimeWorkRequestBuilder<com.chenxiao.myphoto.worker.CompressWorker>().build()
+            )
+            _selectedIds.value = emptySet()
+            _messages.tryEmit(
+                if (skipped > 0) "已入队净化 ${supported.size} 项；跳过不支持格式 $skipped 项（RAW/HEIC/视频）"
+                else "已入队净化 ${supported.size} 项"
+            )
+        }
     }
 }
