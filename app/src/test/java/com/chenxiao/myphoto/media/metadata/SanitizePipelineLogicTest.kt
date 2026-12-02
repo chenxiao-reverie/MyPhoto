@@ -4,14 +4,14 @@ import android.content.Context
 import androidx.exifinterface.media.ExifInterface
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.chenxiao.myphoto.data.compress.CompressOutputPolicy
+import com.chenxiao.myphoto.data.sanitize.SanitizeOutputPolicy
 import com.chenxiao.myphoto.data.db.Categories
 import com.chenxiao.myphoto.data.db.MediaItem
 import com.chenxiao.myphoto.data.db.MyPhotoDatabase
 import com.chenxiao.myphoto.data.repository.TrashRepository
 import com.chenxiao.myphoto.data.settings.AppSettings
-import com.chenxiao.myphoto.data.settings.CompressOutputMode
-import com.chenxiao.myphoto.data.settings.CompressSaveLocation
+import com.chenxiao.myphoto.data.settings.SanitizeOutputMode
+import com.chenxiao.myphoto.data.settings.SanitizeSaveLocation
 import com.chenxiao.myphoto.media.live.MotionPhotoParser
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -68,7 +68,7 @@ class SanitizePipelineLogicTest {
             .build()
         trashRepository = TrashRepository(context, db.mediaDao())
         settings = TestAppSettings()
-        val outputPolicy = CompressOutputPolicy(settings, trashRepository)
+        val outputPolicy = SanitizeOutputPolicy(settings, trashRepository)
         pipeline = SanitizePipeline(outputPolicy)
         workDir = tmp.newFolder("sanitize")
     }
@@ -388,11 +388,11 @@ class SanitizePipelineLogicTest {
         src.writeBytes(before)
         val item = insertItem(src, Categories.PHOTO)
 
-        val r = pipeline.sanitize(item, SanitizePipeline.Options(), CompressOutputMode.SAVE_AS)
+        val r = pipeline.sanitize(item, SanitizePipeline.Options(), SanitizeOutputMode.SAVE_AS)
 
         assertTrue(r.success)
-        // SAVE_AS + SUFFIX：输出到原目录 name_compressed.ext 副本
-        assertEquals("dirty_compressed.jpg", File(r.outputPath!!).name)
+        // SAVE_AS + SUFFIX：输出到原目录 name_sanitized.ext 副本（v1.5 起 _compressed→_sanitized）
+        assertEquals("dirty_sanitized.jpg", File(r.outputPath!!).name)
         val after = File(r.outputPath!!).readBytes()
         // 像素零改动：SOS 后熵编码段逐字节一致
         // 注意：assertEquals 对 ByteArray 比较的是引用（[B@hash），必须用 assertArrayEquals
@@ -450,7 +450,7 @@ class SanitizePipelineLogicTest {
         src.writeBytes(buildPollutedJpeg())
         val item = insertItem(src, Categories.PHOTO)
 
-        val r = pipeline.sanitize(item, SanitizePipeline.Options(), CompressOutputMode.OVERWRITE)
+        val r = pipeline.sanitize(item, SanitizePipeline.Options(), SanitizeOutputMode.OVERWRITE)
 
         assertTrue(r.success)
         assertEquals(src.path, r.outputPath)
@@ -480,7 +480,7 @@ class SanitizePipelineLogicTest {
 
         val r = pipeline.sanitize(
             item, SanitizePipeline.Options(keepGps = true, keepThumbnail = true),
-            CompressOutputMode.SAVE_AS
+            SanitizeOutputMode.SAVE_AS
         )
         assertTrue(r.success)
         val after = File(r.outputPath!!).readBytes()
@@ -503,7 +503,7 @@ class SanitizePipelineLogicTest {
         src.writeBytes(bytes)
         val item = insertItem(src, Categories.PHOTO)
 
-        val r = pipeline.sanitize(item, SanitizePipeline.Options(), CompressOutputMode.SAVE_AS)
+        val r = pipeline.sanitize(item, SanitizePipeline.Options(), SanitizeOutputMode.SAVE_AS)
 
         assertTrue(r.success)
         val after = File(r.outputPath!!).readBytes()
@@ -523,7 +523,7 @@ class SanitizePipelineLogicTest {
         src.writeBytes(bytes)
         val item = insertItem(src, Categories.PHOTO)
 
-        val r = pipeline.sanitize(item, SanitizePipeline.Options(), CompressOutputMode.SAVE_AS)
+        val r = pipeline.sanitize(item, SanitizePipeline.Options(), SanitizeOutputMode.SAVE_AS)
 
         assertTrue(r.success)
         val after = File(r.outputPath!!).readBytes()
@@ -542,7 +542,7 @@ class SanitizePipelineLogicTest {
         src.writeBytes(bytes)
         val item = insertItem(src, Categories.LIVE_PHOTO)
 
-        val r = pipeline.sanitize(item, SanitizePipeline.Options(), CompressOutputMode.SAVE_AS)
+        val r = pipeline.sanitize(item, SanitizePipeline.Options(), SanitizeOutputMode.SAVE_AS)
 
         assertTrue(r.error ?: "live 净化返回 success=false", r.success)
         val after = File(r.outputPath!!).readBytes()
@@ -565,12 +565,12 @@ class SanitizePipelineLogicTest {
         val raw = File(workDir, "img.arw")
         raw.writeBytes(byteArrayOf(1, 2, 3, 4))
         val rawItem = insertItem(raw, Categories.RAW)
-        val r1 = pipeline.sanitize(rawItem, SanitizePipeline.Options(), CompressOutputMode.SAVE_AS)
+        val r1 = pipeline.sanitize(rawItem, SanitizePipeline.Options(), SanitizeOutputMode.SAVE_AS)
         assertFalse(r1.success)
         assertTrue(r1.error!!.contains("RAW"))
         assertEquals(0, r1.removedSummary.size)
         assertEquals(4, raw.length())   // 原图未动
-        assertFalse(File(workDir, "img_compressed.arw").exists())
+        assertFalse(File(workDir, "img_sanitized.arw").exists())
 
         val video = File(workDir, "v.mp4")
         video.writeBytes(byteArrayOf(9, 9))
@@ -589,7 +589,7 @@ class SanitizePipelineLogicTest {
         src.writeBytes(bytes)
         val item = insertItem(src, Categories.LIVE_PHOTO)
 
-        val r = pipeline.sanitize(item, SanitizePipeline.Options(), CompressOutputMode.SAVE_AS)
+        val r = pipeline.sanitize(item, SanitizePipeline.Options(), SanitizeOutputMode.SAVE_AS)
 
         assertTrue(r.error ?: "live净化返回 success=false", r.success)
         assertFalse("GCamera 混合 APP1 保留，不应谎报移除 XMP", r.removedSummary.contains("XMP"))
@@ -653,7 +653,7 @@ class SanitizePipelineLogicTest {
         val src = File(workDir, "noexif.jpg")
         src.writeBytes(buildPollutedJpeg(withExif = false))
         val item = insertItem(src, Categories.PHOTO)
-        val r = pipeline.sanitize(item, SanitizePipeline.Options(), CompressOutputMode.SAVE_AS)
+        val r = pipeline.sanitize(item, SanitizePipeline.Options(), SanitizeOutputMode.SAVE_AS)
         assertTrue(r.error ?: "无EXIF净化返回 success=false", r.success)
         val after = File(r.outputPath!!).readBytes()
         val headText = String(after.copyOfRange(0, minOf(after.size, 512 * 1024)), Charsets.ISO_8859_1)
@@ -878,12 +878,12 @@ class SanitizePipelineLogicTest {
         override fun markNotificationPromptShown() {}
         override fun lastExpiringNoticeAt(): Long = 0L
         override fun setLastExpiringNoticeAt(now: Long) {}
-        override val compressOutputMode: Flow<CompressOutputMode> = flowOf(CompressOutputMode.ASK)
-        override fun compressOutputModeSync(): CompressOutputMode = CompressOutputMode.ASK
-        override suspend fun setCompressOutputMode(mode: CompressOutputMode) {}
-        override val compressSaveLocation: Flow<CompressSaveLocation> = flowOf(CompressSaveLocation.SUFFIX)
-        override fun compressSaveLocationSync(): CompressSaveLocation = CompressSaveLocation.SUFFIX
-        override suspend fun setCompressSaveLocation(location: CompressSaveLocation) {}
+        override val sanitizeOutputMode: Flow<SanitizeOutputMode> = flowOf(SanitizeOutputMode.ASK)
+        override fun sanitizeOutputModeSync(): SanitizeOutputMode = SanitizeOutputMode.ASK
+        override suspend fun setSanitizeOutputMode(mode: SanitizeOutputMode) {}
+        override val sanitizeSaveLocation: Flow<SanitizeSaveLocation> = flowOf(SanitizeSaveLocation.SUFFIX)
+        override fun sanitizeSaveLocationSync(): SanitizeSaveLocation = SanitizeSaveLocation.SUFFIX
+        override suspend fun setSanitizeSaveLocation(location: SanitizeSaveLocation) {}
         override val sanitizeKeepGps: Flow<Boolean> = flowOf(false)
         override fun sanitizeKeepGpsSync(): Boolean = false
         override suspend fun setSanitizeKeepGps(keep: Boolean) {}

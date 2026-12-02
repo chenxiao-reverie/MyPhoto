@@ -122,14 +122,6 @@ class FilterResultViewModel @Inject constructor(
         _selectedIds.value = emptySet()
     }
 
-    /** 批量压缩入口（M6） */
-    suspend fun selectedItems(): List<com.chenxiao.myphoto.data.db.MediaItem> =
-        mediaRepository.getByIds(_selectedIds.value.toList())
-
-    fun clearSelectionAfterCompress() {
-        _selectedIds.value = emptySet()
-    }
-
     fun moveSelectedToTrash() {
         val ids = _selectedIds.value.toList()
         if (ids.isEmpty()) return

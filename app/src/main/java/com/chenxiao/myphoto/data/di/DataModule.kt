@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.room.Room
 import androidx.work.WorkManager
 import com.chenxiao.myphoto.data.db.MyPhotoDatabase
-import com.chenxiao.myphoto.data.db.CompressTemplateDao
 import com.chenxiao.myphoto.data.db.MediaDao
 import com.chenxiao.myphoto.data.db.SizeTemplateDao
 import com.chenxiao.myphoto.data.db.StatsDao
@@ -28,6 +27,7 @@ object DataModule {
     fun provideDatabase(@ApplicationContext context: Context): MyPhotoDatabase =
         Room.databaseBuilder(context, MyPhotoDatabase::class.java, MyPhotoDatabase.NAME)
             .addCallback(SeedCallback)
+            .addMigrations(MyPhotoDatabase.MIGRATION_1_2)   // v1.5：压缩模板表随功能移除（任务书 v1.5 裁决）
             .build()
 
     @Provides
@@ -35,9 +35,6 @@ object DataModule {
 
     @Provides
     fun provideSizeTemplateDao(db: MyPhotoDatabase): SizeTemplateDao = db.sizeTemplateDao()
-
-    @Provides
-    fun provideCompressTemplateDao(db: MyPhotoDatabase): CompressTemplateDao = db.compressTemplateDao()
 
     @Provides
     fun provideStatsDao(db: MyPhotoDatabase): StatsDao = db.statsDao()

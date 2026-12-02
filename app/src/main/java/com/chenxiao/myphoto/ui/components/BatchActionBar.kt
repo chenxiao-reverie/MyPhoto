@@ -123,6 +123,7 @@ fun ConfirmDialog(
 /**
  * BatchActionBar（UI 规格 §5）：深色浮条 #26251F 圆角 16，悬浮底部 16dp；
  * 左「已选 N 项 · 全选」，右操作按钮组（由调用方按来源传入）+ 溢出菜单（M7「元数据净化」）+ 次按钮「取消」。
+ * （v1.5：压缩入口随功能整体移除，actions 仅回收站/净化等来源自用。）
  */
 @Composable
 fun BatchActionBar(
@@ -213,7 +214,7 @@ fun BatchDangerButton(label: String, enabled: Boolean = true, onClick: () -> Uni
     }
 }
 
-/** 浮条上的 accent 次主按钮（压缩；M2 阶段占位禁用） */
+/** 浮条上的 accent 次主按钮（如回收站「恢复」；v1.5 起压缩入口已移除） */
 @Composable
 fun BatchAccentButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
     val ink = myPhoto()

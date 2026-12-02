@@ -60,7 +60,8 @@ import java.io.File
  * + 左右滑 Paging（未缩放时）；JPEG/PNG/GIF/WEBP/HEIC（Coil）、RAW 内嵌预览（M3-T1）。
  * - live 图（M3-T3）：LIVE 徽标常显 + play_circle 半透明按钮 → 圆角卡片内 ExoPlayer 自动播放，播放中按钮变 close；
  * - 视频（M3-T4）：ExoPlayer + 控制器（底部进度条 + 时长），当前页自动播放，翻走/退后台暂停；
- * - EXIF 面板（M3-T5）：顶栏 info → [ExifSheet]；more_vert 菜单（M6）后续实装。
+ * - EXIF 面板（M3-T5）：顶栏 info → [ExifSheet]；
+ * - more_vert 菜单（M7-T3）：元数据净化（RAW 项禁用并提示；v1.5 起压缩/导出 JPG 入口随功能移除）。
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -75,8 +76,6 @@ fun DetailScreen(
     val exifState by viewModel.exif.collectAsState()
     val currentItemId by viewModel.currentItemId.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
-    var rawExportTarget by remember { mutableStateOf<MediaItem?>(null) }
-    var compressTarget by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     val exportScope = rememberCoroutineScope()
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     val zoomedPages = remember { mutableStateMapOf<Int, Boolean>() }
@@ -140,7 +139,7 @@ fun DetailScreen(
                 IconButton(onClick = viewModel::toggleInfoSheet) {
                     Icon(Icons.Outlined.Info, contentDescription = "信息", tint = Color.White)
                 }
-                // M6-T6：more_vert 菜单（RAW 导出 JPG / 普通项压缩）
+                // M7-T3：more_vert 菜单（元数据净化；RAW 项禁用并提示；v1.5 起无压缩/导出 JPG 入口）
                 Box {
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Outlined.MoreVert, contentDescription = "更多", tint = Color.White)
@@ -151,45 +150,8 @@ fun DetailScreen(
                         containerColor = ink.surface
                     ) {
                         val current = window?.firstOrNull { it.id == currentItemId }
-                        if (current?.category == Categories.RAW) {
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "导出为 JPG…",
-                                        style = TypeTokens.body.copy(color = ink.textPrimary)
-                                    )
-                                },
-                                onClick = {
-                                    menuOpen = false
-                                    rawExportTarget = current
-                                }
-                            )
-                            // M7-T3：RAW 净化禁用并提示（方案书 §16.9 范围排除）
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "元数据净化…（暂不支持）",
-                                        style = TypeTokens.body.copy(color = ink.textSecondary)
-                                    )
-                                },
-                                onClick = {
-                                    menuOpen = false
-                                    exportScope.launch {
-                                        snackbar.showSnackbar("RAW 文件不参与净化（重编码会毁数据）")
-                                    }
-                                }
-                            )
-                        } else if (current != null) {
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = {
-                                    Text("压缩…", style = TypeTokens.body.copy(color = ink.textPrimary))
-                                },
-                                onClick = {
-                                    menuOpen = false
-                                    compressTarget = listOf(current)
-                                }
-                            )
-                            // M7-T3：元数据净化（HEIC 等不支持格式 → 禁用并提示）
+                        if (current != null) {
+                            // M7-T3：元数据净化（RAW/HEIC 等不支持格式 → 禁用并提示）
                             val sanitizeSupported =
                                 viewModel.sanitizeDispatch(current) !=
                                     com.chenxiao.myphoto.media.metadata.SanitizePipeline.Dispatch.UNSUPPORTED
@@ -209,7 +171,13 @@ fun DetailScreen(
                                         viewModel.openSanitize(current)
                                     } else {
                                         exportScope.launch {
-                                            snackbar.showSnackbar("该格式暂不支持净化（一期仅 JPEG/PNG/WebP）")
+                                            snackbar.showSnackbar(
+                                                if (current.category == Categories.RAW) {
+                                                    "RAW 文件不参与净化（重编码会毁数据）"
+                                                } else {
+                                                    "该格式暂不支持净化（一期仅 JPEG/PNG/WebP）"
+                                                }
+                                            )
                                         }
                                     }
                                 }
@@ -226,36 +194,6 @@ fun DetailScreen(
         if (current != null) {
             ExifSheet(item = current, state = exifState, onDismiss = viewModel::dismissInfoSheet)
         }
-    }
-
-    // ---- M6-T6 RAW 导出确认弹窗：明示内嵌预览分辨率（非全分辨率）----
-    rawExportTarget?.let { item ->
-        com.chenxiao.myphoto.ui.components.CompressConfirmDialog(
-            templates = emptyList(),
-            defaultMode = com.chenxiao.myphoto.data.settings.CompressOutputMode.SAVE_AS,
-            rawExport = true,
-            rawPreviewSize = viewModel.rawPreviewSize(item),
-            onConfirm = { _, _ ->
-                val dir = File(item.path).parentFile ?: File("/sdcard/DCIM")
-                val out = File(dir, "${File(item.path).nameWithoutExtension}_export.jpg")
-                exportScope.launch {
-                    val r = viewModel.exportRawJpg(item, out)
-                    rawExportTarget = null
-                    snackbar.showSnackbar(
-                        if (r.success) "已导出 ${r.width}×${r.height} JPG 到 ${out.name}"
-                        else "导出失败：${r.error}"
-                    )
-                }
-            },
-            onDismiss = { rawExportTarget = null }
-        )
-    }
-    // ---- M6 普通项压缩：复用批量启动器 ----
-    if (compressTarget.isNotEmpty()) {
-        com.chenxiao.myphoto.ui.components.CompressLaunchDialog(
-            items = compressTarget,
-            onDismiss = { compressTarget = emptyList() }
-        )
     }
 
     // ---- M7-T3 元数据净化：检测完成 → MetadataSanitizeDialog（摘要卡 + 开关 + 三态）----
@@ -280,7 +218,7 @@ fun DetailScreen(
             defaultKeepGps = keepGpsDefault,
             defaultKeepThumbnail = keepThumbDefault,
             defaultMode = defaultOutputMode
-                ?: com.chenxiao.myphoto.data.settings.CompressOutputMode.ASK,
+                ?: com.chenxiao.myphoto.data.settings.SanitizeOutputMode.ASK,
             supported = detect.dispatch !=
                 com.chenxiao.myphoto.media.metadata.SanitizePipeline.Dispatch.UNSUPPORTED,
             onConfirm = { keepGps, keepThumbnail, mode ->

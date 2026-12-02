@@ -57,7 +57,6 @@ import androidx.paging.compose.itemKey
 import com.chenxiao.myphoto.data.db.Categories
 import com.chenxiao.myphoto.data.db.MediaItem
 import com.chenxiao.myphoto.ui.components.BatchActionBar
-import com.chenxiao.myphoto.ui.components.BatchAccentButton
 import com.chenxiao.myphoto.ui.components.BatchDangerButton
 import com.chenxiao.myphoto.ui.components.EmptyState
 import com.chenxiao.myphoto.ui.components.MediaThumbnail
@@ -93,12 +92,10 @@ fun GalleryScreen(
     val ink = myPhoto()
     val hasPermission by viewModel.hasPermission.collectAsState()
     var showFilterSheet by remember { mutableStateOf(false) }
-    var showCompressDialog by remember { mutableStateOf(false) }
-    var compressItems by remember { mutableStateOf<List<com.chenxiao.myphoto.data.db.MediaItem>>(emptyList()) }
     // M7-T3 批量净化：选中项 → 检测摘要弹窗（复用 MetadataSanitizeDialog）→ 确认入队 SANITIZE
     var showSanitizeDialog by remember { mutableStateOf(false) }
     var sanitizeItems by remember { mutableStateOf<List<com.chenxiao.myphoto.data.db.MediaItem>>(emptyList()) }
-    val compressScope = androidx.compose.runtime.rememberCoroutineScope()
+    val sanitizeScope = androidx.compose.runtime.rememberCoroutineScope()
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
     // ON_RESUME 权限自检：从系统授权页返回后自动检测并进入扫描（M1-T3 DoD）
@@ -195,7 +192,7 @@ fun GalleryScreen(
             }
         }
 
-        // ---- 多选 BatchActionBar（M2-T3）：压缩占位禁用 + 移入回收站 + 取消；溢出菜单「元数据净化」（M7-T3）----
+        // ---- 多选 BatchActionBar（M2-T3）：移入回收站 + 取消；溢出菜单「元数据净化」（M7-T3）----
         if (selectionMode) {
             MyPhotoSnackbarHost(
                 hostState = snackbarHostState,
@@ -216,22 +213,10 @@ fun GalleryScreen(
                 onCancel = viewModel::clearSelection,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 actions = {
-                    Spacer(Modifier.width(4.dp))
-                    BatchAccentButton(
-                        label = "压缩",
-                        enabled = true,
-                        onClick = {
-                            compressScope.launch {
-                                compressItems = viewModel.selectedItems()
-                                showCompressDialog = compressItems.isNotEmpty()
-                            }
-                        }
-                    )
-                    Spacer(Modifier.width(8.dp))
                     BatchDangerButton(label = "移入回收站", onClick = viewModel::moveSelectedToTrash)
                 },
                 onOverflowSanitize = {
-                    compressScope.launch {
+                    sanitizeScope.launch {
                         sanitizeItems = viewModel.selectedItems()
                         showSanitizeDialog = sanitizeItems.isNotEmpty()
                     }
@@ -263,17 +248,6 @@ fun GalleryScreen(
             onDismiss = { showFilterSheet = false }
         )
     }
-    // ---- M6 压缩确认 → 入队 ----
-    if (showCompressDialog && compressItems.isNotEmpty()) {
-        com.chenxiao.myphoto.ui.components.CompressLaunchDialog(
-            items = compressItems,
-            onDismiss = {
-                showCompressDialog = false
-                compressItems = emptyList()
-                viewModel.clearSelectionAfterCompress()
-            }
-        )
-    }
     // ---- M7-T3 批量净化：检测摘要弹窗（多文件聚合摘要：合并各文件检测项）→ 确认入队 ----
     if (showSanitizeDialog && sanitizeItems.isNotEmpty()) {
         var batchInventory by remember {
@@ -296,7 +270,7 @@ fun GalleryScreen(
                 defaultKeepGps = false,
                 defaultKeepThumbnail = false,
                 defaultMode = defaultMode
-                    ?: com.chenxiao.myphoto.data.settings.CompressOutputMode.ASK,
+                    ?: com.chenxiao.myphoto.data.settings.SanitizeOutputMode.ASK,
                 supported = true,
                 onConfirm = { keepGps, keepThumbnail, mode ->
                     showSanitizeDialog = false

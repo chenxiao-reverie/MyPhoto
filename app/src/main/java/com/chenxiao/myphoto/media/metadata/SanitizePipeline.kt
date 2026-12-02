@@ -1,10 +1,10 @@
 package com.chenxiao.myphoto.media.metadata
 
-import com.chenxiao.myphoto.data.compress.CompressOutputPolicy
 import com.chenxiao.myphoto.data.db.Categories
 import com.chenxiao.myphoto.data.db.MediaItem
 import com.chenxiao.myphoto.data.repository.TrashRepository
-import com.chenxiao.myphoto.data.settings.CompressOutputMode
+import com.chenxiao.myphoto.data.sanitize.SanitizeOutputPolicy
+import com.chenxiao.myphoto.data.settings.SanitizeOutputMode
 import com.chenxiao.myphoto.media.live.MotionPhotoParser
 import java.io.File
 import javax.inject.Inject
@@ -15,13 +15,13 @@ import javax.inject.Singleton
  *
  * 流程：格式分派（JPEG/PNG/WebP；RAW/HEIC/视频 → 暂不支持）→ live 分支判定 →
  * EXIF 白名单重建（[ExifRebuilder]）→ 段级裁剪（[JpegSegmentRewriter] / [PngChunkRewriter] / [WebpChunkRewriter]）→
- * 双重重读验证（[SanitizeVerifier]，失败保原文件）→ 三态落盘（复用 [CompressOutputPolicy]，覆盖原图进回收站可逆）。
+ * 双重重读验证（[SanitizeVerifier]，失败保原文件）→ 三态落盘（[SanitizeOutputPolicy]，覆盖原图进回收站可逆）。
  *
  * 纯字节操作、零重编码；任何一步失败 → 返回失败结果，调用方不输出半净产物（方案书 §16.9 Verifier 语义）。
  */
 @Singleton
 class SanitizePipeline @Inject constructor(
-    private val outputPolicy: CompressOutputPolicy
+    private val outputPolicy: SanitizeOutputPolicy
 ) {
 
     /** 净化配置（GPS/缩略图开关，方案书 §16.9「开关持久化」） */
@@ -136,7 +136,7 @@ class SanitizePipeline @Inject constructor(
     suspend fun sanitize(
         item: MediaItem,
         options: Options = Options(),
-        requestedMode: CompressOutputMode? = null
+        requestedMode: SanitizeOutputMode? = null
     ): Result {
         val source = File(item.path)
         val beforeBytes = source.length()
@@ -168,7 +168,7 @@ class SanitizePipeline @Inject constructor(
         ext: String,
         category: String,
         options: Options = Options(),
-        requestedMode: CompressOutputMode? = null
+        requestedMode: SanitizeOutputMode? = null
     ): Result {
         val source = File(sourcePath)
         val beforeBytes = source.length()
@@ -196,7 +196,7 @@ class SanitizePipeline @Inject constructor(
         dispatch: Dispatch,
         beforeBytes: Long,
         options: Options,
-        requestedMode: CompressOutputMode?
+        requestedMode: SanitizeOutputMode?
     ): Result {
 
         // 1. 读白名单字段 + 检测摘要
@@ -255,7 +255,7 @@ class SanitizePipeline @Inject constructor(
         // 4. 已移除清单（检测摘要 → 摘要卡与任务中心结果行共用）
         val removed = previewRemovals(SegmentInventory.detect(source), dispatch, fields)
 
-        // 5. 三态落盘（复用压缩输出策略：覆盖模式原图进回收站可逆）
+        // 5. 三态落盘（净化输出策略：覆盖模式原图进回收站可逆）
         val plan = outputPolicy.planFor(source.path, requestedMode)
         if (plan.trashOriginal) {
             val moved = outputPolicy.prepareOverwrite(mediaItemId)

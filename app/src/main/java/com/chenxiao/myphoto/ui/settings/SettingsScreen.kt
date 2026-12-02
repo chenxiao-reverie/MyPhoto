@@ -30,14 +30,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.chenxiao.myphoto.data.settings.AppSettings
-import com.chenxiao.myphoto.data.settings.CompressOutputMode
-import com.chenxiao.myphoto.data.settings.CompressSaveLocation
+import com.chenxiao.myphoto.data.settings.SanitizeOutputMode
+import com.chenxiao.myphoto.data.settings.SanitizeSaveLocation
 import com.chenxiao.myphoto.ui.theme.ShapeTokens
 import com.chenxiao.myphoto.ui.theme.SpacingTokens
 import com.chenxiao.myphoto.ui.theme.TypeTokens
 import com.chenxiao.myphoto.ui.theme.myPhoto
 
-/** P8 设置页（M6-T2 最小版：压缩输出方式 / 另存位置 / 保留期；完整组归 M8-T2）。 */
+/**
+ * P8 设置页（M6-T2 最小版：净化输出方式 / 另存位置 / 保留期；完整组归 M8-T2）。
+ * （v1.5：「压缩」组改名「净化」，三态策略服务净化；prefs key 沿用存量。）
+ */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -65,7 +68,7 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = SpacingTokens.pageMargin)
         ) {
-            SectionTitle("压缩")
+            SectionTitle("净化")
             SettingsRow("默认输出方式", mode.label) { dialog = DialogKind.MODE }
             SettingsRow("另存位置", saveLocation.label) { dialog = DialogKind.SAVE_LOC }
             Spacer(Modifier.height(SpacingTokens.blockGap))
@@ -76,17 +79,17 @@ fun SettingsScreen(
 
     when (dialog) {
         DialogKind.MODE -> SelectionDialog(
-            title = "压缩输出方式",
-            options = CompressOutputMode.entries.map { it.store to it.label },
+            title = "净化输出方式",
+            options = SanitizeOutputMode.entries.map { it.store to it.label },
             current = mode.store,
-            onSelect = { viewModel.setOutputMode(CompressOutputMode.from(it)); dialog = null },
+            onSelect = { viewModel.setOutputMode(SanitizeOutputMode.from(it)); dialog = null },
             onDismiss = { dialog = null }
         )
         DialogKind.SAVE_LOC -> SelectionDialog(
             title = "另存位置",
-            options = CompressSaveLocation.entries.map { it.store to it.label },
+            options = SanitizeSaveLocation.entries.map { it.store to it.label },
             current = saveLocation.store,
-            onSelect = { viewModel.setSaveLocation(CompressSaveLocation.from(it)); dialog = null },
+            onSelect = { viewModel.setSaveLocation(SanitizeSaveLocation.from(it)); dialog = null },
             onDismiss = { dialog = null }
         )
         DialogKind.RETENTION -> SelectionDialog(

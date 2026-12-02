@@ -11,10 +11,15 @@ import javax.inject.Singleton
 
 /**
  * 应用设置存储（方案书 §13 `settings/`，§14 写的是 DataStore Preferences）。
- * DataStore 不在任务书 §3.1 依赖白名单且本机离线无缓存 → M4-T2 先用 SharedPreferences（零依赖），
- * 保留期读写接口按「可替换实现」设计；M8-T2 设置页统一时若引入 DataStore 再迁移（台账 §9.3）。
+ * DataStore 不在任务书 §3.1 白名单且本机离线无缓存 → M4-T2 先用 SharedPreferences（零依赖），
+ * 保留期读写接口按「可替换实现」设计；M8-T2 设置页统一时若引入 DataStore 需先走阻塞流程并迁移该键（台账 §9.3）。
  *
  * 保留期口径（方案书 §16.5）：7 / 30 / 90 天 / 永久；null 表示永久；未设置为默认 30 天。
+ *
+ * v1.5（2026-12-02 用户裁决）：压缩功能整体移除 → 输出方式三态改名净化专用
+ * （CompressOutputMode→SanitizeOutputMode、CompressSaveLocation→SanitizeSaveLocation，
+ * 方法名 compressOutputMode→sanitizeOutputMode 等）；**prefs key 沿用存量值**
+ * （compress_output_mode / compress_save_location）保存量兼容，已装设置不丢。
  */
 interface AppSettings {
     /** 回收站保留期天数；null = 永久 */
@@ -34,18 +39,18 @@ interface AppSettings {
 
     fun setLastExpiringNoticeAt(now: Long)
 
-    // ---- M6-T2 压缩输出方式（D14，三态）----
+    // ---- 净化输出方式默认（方案书 v1.4 D14 重定义；三态语义不变，服务净化落盘）----
     /** 默认输出方式：ASK=每次询问 / OVERWRITE=覆盖原图（原图进回收站）/ SAVE_AS=另存副本 */
-    val compressOutputMode: Flow<CompressOutputMode>
-    fun compressOutputModeSync(): CompressOutputMode
-    suspend fun setCompressOutputMode(mode: CompressOutputMode)
+    val sanitizeOutputMode: Flow<SanitizeOutputMode>
+    fun sanitizeOutputModeSync(): SanitizeOutputMode
+    suspend fun setSanitizeOutputMode(mode: SanitizeOutputMode)
 
-    /** 另存位置：SUFFIX=原目录加 _compressed 后缀 / UNIFIED=统一目录 */
-    val compressSaveLocation: Flow<CompressSaveLocation>
-    fun compressSaveLocationSync(): CompressSaveLocation
-    suspend fun setCompressSaveLocation(location: CompressSaveLocation)
+    /** 另存位置：SUFFIX=原目录加 _sanitized 后缀 / UNIFIED=MyPhotoSanitized 统一目录 */
+    val sanitizeSaveLocation: Flow<SanitizeSaveLocation>
+    fun sanitizeSaveLocationSync(): SanitizeSaveLocation
+    suspend fun setSanitizeSaveLocation(location: SanitizeSaveLocation)
 
-    // ---- M7 元数据净化开关（方案书 §16.9：与压缩输出方式同组）----
+    // ---- M7 元数据净化开关（方案书 §16.9：与输出方式同组）----
     /** 净化时保留 GPS（默认 false = 去除） */
     val sanitizeKeepGps: Flow<Boolean>
     fun sanitizeKeepGpsSync(): Boolean
@@ -64,23 +69,27 @@ interface AppSettings {
     }
 }
 
-/** D14 输出方式设置：ASK 是“是否弹窗”的策略，OVERWRITE/SAVE_AS 才是落盘方式 */
-enum class CompressOutputMode(val store: String, val label: String) {
+/**
+ * 净化输出方式设置（原 CompressOutputMode，v1.5 改名）：
+ * ASK 是"是否弹窗"的策略，OVERWRITE/SAVE_AS 才是落盘方式。
+ * store 串不变（ASK/OVERWRITE/SAVE_AS）——存量 prefs 值直接兼容。
+ */
+enum class SanitizeOutputMode(val store: String, val label: String) {
     ASK("ASK", "每次询问（弹窗选择）"),
     OVERWRITE("OVERWRITE", "覆盖原图"),
     SAVE_AS("SAVE_AS", "另存副本");
 
     companion object {
-        fun from(store: String?): CompressOutputMode =
+        fun from(store: String?): SanitizeOutputMode =
             entries.firstOrNull { it.store == store } ?: ASK
     }
 }
 
-enum class CompressSaveLocation(val store: String, val label: String) {
-    SUFFIX("SUFFIX", "原目录加 _compressed 后缀"), UNIFIED("UNIFIED", "统一目录");
+enum class SanitizeSaveLocation(val store: String, val label: String) {
+    SUFFIX("SUFFIX", "原目录加 _sanitized 后缀"), UNIFIED("UNIFIED", "统一目录");
 
     companion object {
-        fun from(store: String?): CompressSaveLocation =
+        fun from(store: String?): SanitizeSaveLocation =
             entries.firstOrNull { it.store == store } ?: SUFFIX
     }
 }
@@ -121,36 +130,36 @@ class SharedPrefsAppSettings @Inject constructor(
         prefs.edit().putLong(KEY_LAST_NOTICE, now).apply()
     }
 
-    override val compressOutputMode: Flow<CompressOutputMode> = callbackFlow {
+    override val sanitizeOutputMode: Flow<SanitizeOutputMode> = callbackFlow {
         val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == KEY_COMPRESS_MODE) trySend(CompressOutputMode.from(prefs.getString(key, null)))
+            if (key == KEY_OUTPUT_MODE) trySend(SanitizeOutputMode.from(prefs.getString(key, null)))
         }
         prefs.registerOnSharedPreferenceChangeListener(l)
-        trySend(CompressOutputMode.from(prefs.getString(KEY_COMPRESS_MODE, null)))
+        trySend(SanitizeOutputMode.from(prefs.getString(KEY_OUTPUT_MODE, null)))
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(l) }
     }
 
-    override fun compressOutputModeSync(): CompressOutputMode =
-        CompressOutputMode.from(prefs.getString(KEY_COMPRESS_MODE, null))
+    override fun sanitizeOutputModeSync(): SanitizeOutputMode =
+        SanitizeOutputMode.from(prefs.getString(KEY_OUTPUT_MODE, null))
 
-    override suspend fun setCompressOutputMode(mode: CompressOutputMode) {
-        prefs.edit().putString(KEY_COMPRESS_MODE, mode.store).apply()
+    override suspend fun setSanitizeOutputMode(mode: SanitizeOutputMode) {
+        prefs.edit().putString(KEY_OUTPUT_MODE, mode.store).apply()
     }
 
-    override val compressSaveLocation: Flow<CompressSaveLocation> = callbackFlow {
+    override val sanitizeSaveLocation: Flow<SanitizeSaveLocation> = callbackFlow {
         val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == KEY_COMPRESS_SAVE_LOC) trySend(CompressSaveLocation.from(prefs.getString(key, null)))
+            if (key == KEY_SAVE_LOC) trySend(SanitizeSaveLocation.from(prefs.getString(key, null)))
         }
         prefs.registerOnSharedPreferenceChangeListener(l)
-        trySend(CompressSaveLocation.from(prefs.getString(KEY_COMPRESS_SAVE_LOC, null)))
+        trySend(SanitizeSaveLocation.from(prefs.getString(KEY_SAVE_LOC, null)))
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(l) }
     }
 
-    override fun compressSaveLocationSync(): CompressSaveLocation =
-        CompressSaveLocation.from(prefs.getString(KEY_COMPRESS_SAVE_LOC, null))
+    override fun sanitizeSaveLocationSync(): SanitizeSaveLocation =
+        SanitizeSaveLocation.from(prefs.getString(KEY_SAVE_LOC, null))
 
-    override suspend fun setCompressSaveLocation(location: CompressSaveLocation) {
-        prefs.edit().putString(KEY_COMPRESS_SAVE_LOC, location.store).apply()
+    override suspend fun setSanitizeSaveLocation(location: SanitizeSaveLocation) {
+        prefs.edit().putString(KEY_SAVE_LOC, location.store).apply()
     }
 
     override val sanitizeKeepGps: Flow<Boolean> = callbackFlow {
@@ -193,8 +202,9 @@ class SharedPrefsAppSettings @Inject constructor(
         const val KEY_RETENTION = "trash_retention_days"
         const val KEY_NOTIF_PROMPTED = "trash_notification_prompted"
         const val KEY_LAST_NOTICE = "trash_last_expiring_notice_at"
-        const val KEY_COMPRESS_MODE = "compress_output_mode"
-        const val KEY_COMPRESS_SAVE_LOC = "compress_save_location"
+        // v1.5：prefs key 沿用存量值（compress_output_mode / compress_save_location）保存量兼容
+        const val KEY_OUTPUT_MODE = "compress_output_mode"
+        const val KEY_SAVE_LOC = "compress_save_location"
         const val KEY_SANITIZE_GPS = "sanitize_keep_gps"
         const val KEY_SANITIZE_THUMB = "sanitize_keep_thumbnail"
         const val FOREVER = -1

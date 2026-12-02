@@ -10,6 +10,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+// v1.5：压缩模板 seed 测试随压缩功能整体移除（compress_templates 表由 Migration(1,2) DROP）
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
@@ -48,26 +49,6 @@ class DatabaseSeedTest {
         assertEquals(0, seed.sortIndex)
         val rules = SizeRulesCodec.decode(seed.rulesJson)
         assertEquals(4, rules.size)
-    }
-
-    @Test
-    fun `onCreate注入压缩模板5个seed`() = runBlocking {
-        val all = db.compressTemplateDao().getAll()
-        assertEquals(5, all.size)
-        val names = all.map { it.name }
-        assertTrue(names.containsAll(listOf("小红书", "抖音", "微信朋友圈", "微博", "通用保画质")))
-        // sortIndex 连续 0..4
-        assertEquals((0..4).toList(), all.map { it.sortIndex }.sorted())
-        // 小红书参数抽查（证据链 #11：宽1080 q85 ≤1.5MB；视频 1080×1920 8Mbps）
-        val xhs = all.first { it.name == "小红书" }
-        assertEquals(85, xhs.jpegQuality)
-        assertEquals(1080, xhs.targetWidth)
-        assertEquals(0, xhs.targetHeight)
-        assertEquals(1500, xhs.targetSizeKb)
-        assertEquals(1080, xhs.videoWidth)
-        assertEquals(1920, xhs.videoHeight)
-        assertEquals(8, xhs.videoBitrateMbps)
-        assertEquals(Platforms.XHS, xhs.platform)
     }
 
     @Test

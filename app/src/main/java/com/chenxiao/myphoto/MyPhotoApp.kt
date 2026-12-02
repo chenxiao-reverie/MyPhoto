@@ -25,7 +25,7 @@ import javax.inject.Inject
 
 /**
  * Application，Hilt 入口（方案书 §13）。
- * - WorkManager：HiltWorkerFactory（ScanWorker / 后续 CompressWorker 注入）
+ * - WorkManager：HiltWorkerFactory（ScanWorker / SanitizeWorker 注入）
  * - Coil 3：SingletonImageLoader.Factory 注册 GIF（AC4 动图）与视频帧（视频缩略图）解码器；
  *   crossfade 淡入（UI 规格 §2.5）
  * - RAW 嵌入预览（M3-T1）：RawPreviewKeyer + RawPreviewFetcher（TIFF 内嵌 JPEG，内存+磁盘缓存）

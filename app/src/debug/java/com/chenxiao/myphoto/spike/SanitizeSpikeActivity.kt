@@ -6,9 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.exifinterface.media.ExifInterface
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import com.chenxiao.myphoto.data.settings.CompressOutputMode
-import com.chenxiao.myphoto.data.tasks.CompressTask
-import com.chenxiao.myphoto.data.tasks.CompressTaskStore
+import com.chenxiao.myphoto.data.settings.SanitizeOutputMode
+import com.chenxiao.myphoto.data.tasks.SanitizeTask
+import com.chenxiao.myphoto.data.tasks.SanitizeTaskStore
 import com.chenxiao.myphoto.media.metadata.JpegSegmentRewriter
 import com.chenxiao.myphoto.media.metadata.SanitizePipeline
 import com.chenxiao.myphoto.media.metadata.SegmentInventory
@@ -30,7 +30,7 @@ import javax.inject.Inject
  *  4. live 分支（verifyLiveJpeg：GCamera XMP 保留 + 尾部 MP4 逐字节一致）
  *  5. RAW/HEIC/视频 → 暂不支持分派
  *  6. 任务队列模式 sanitizeTask（SAVE_AS 落盘，供 adb 核对产物）
- *  7. 批量队列（batch）：真实 CompressTaskStore 入队 + WorkManager 调度真实 CompressWorker，
+ *  7. 批量队列（batch）：真实 SanitizeTaskStore 入队 + WorkManager 调度真实 SanitizeWorker，
  *     轮询任务状态终态并按任务中心结果行口径打印（验证 M7-T4 串行队列端到端）
  *
  * 用法：
@@ -43,7 +43,7 @@ import javax.inject.Inject
 class SanitizeSpikeActivity : ComponentActivity() {
 
     @Inject lateinit var pipeline: SanitizePipeline
-    @Inject lateinit var taskStore: CompressTaskStore
+    @Inject lateinit var taskStore: SanitizeTaskStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -210,7 +210,7 @@ class SanitizeSpikeActivity : ComponentActivity() {
             ext = f.extension.lowercase(),
             category = category,
             options = SanitizePipeline.Options(keepGps = false, keepThumbnail = false),
-            requestedMode = CompressOutputMode.SAVE_AS
+            requestedMode = SanitizeOutputMode.SAVE_AS
         )
         log("TASK success=${result.success} before=${result.beforeBytes} after=${result.afterBytes} " +
             "saved=${result.savedBytes} removed=${result.removedSummary.joinToString("、")} " +
@@ -236,8 +236,8 @@ class SanitizeSpikeActivity : ComponentActivity() {
     }
 
     /**
-     * 7. 批量队列端到端（M7-T4）：构造 CompressTask(type=SANITIZE) 入队 CompressTaskStore →
-     * WorkManager 调度真实 CompressWorker（Hilt 注入）串行消费 → 轮询状态流至全部终态 →
+     * 7. 批量队列端到端（M7-T4）：构造 SanitizeTask(type=SANITIZE) 入队 SanitizeTaskStore →
+     * WorkManager 调度真实 SanitizeWorker（Hilt 注入）串行消费 → 轮询状态流至全部终态 →
      * 按任务中心结果行口径打印（「已移除…（−X KB）」语义的原始数据）。
      * 覆盖：串行顺序、失败记录继续、不支持格式不入队、结果行数据完整性。
      */
@@ -247,7 +247,7 @@ class SanitizeSpikeActivity : ComponentActivity() {
             return
         }
         val now = System.currentTimeMillis()
-        val tasks = ArrayList<CompressTask>()
+        val tasks = ArrayList<SanitizeTask>()
         var skipped = 0
         paths.forEachIndexed { i, path ->
             val f = File(path)
@@ -266,19 +266,18 @@ class SanitizeSpikeActivity : ComponentActivity() {
                 skipped++
                 return@forEachIndexed
             }
-            tasks += CompressTask(
+            tasks += SanitizeTask(
                 id = now + i + 1,
                 sourcePath = f.absolutePath,
                 fileName = f.name,
                 mediaItemId = 0L,   // spike 环境无 DB 媒体行（覆盖模式 size 同步跳过，与 mediaItemId=0 分支一致）
                 category = category,
-                type = CompressTask.TYPE_SANITIZE,
-                status = CompressTask.STATUS_QUEUED,
+                type = SanitizeTask.TYPE_SANITIZE,
+                status = SanitizeTask.STATUS_QUEUED,
                 beforeBytes = f.length(),
-                outputMode = CompressOutputMode.SAVE_AS.store,
+                outputMode = SanitizeOutputMode.SAVE_AS.store,
                 keepGps = false,
                 keepThumbnail = false,
-                templateName = "元数据净化",
                 createdAt = now
             )
         }
@@ -289,7 +288,7 @@ class SanitizeSpikeActivity : ComponentActivity() {
         log("BATCH-ENQUEUE count=${tasks.size} skipped=$skipped")
         taskStore.enqueue(tasks)
         WorkManager.getInstance(applicationContext).enqueue(
-            OneTimeWorkRequestBuilder<com.chenxiao.myphoto.worker.CompressWorker>().build()
+            OneTimeWorkRequestBuilder<com.chenxiao.myphoto.worker.SanitizeWorker>().build()
         )
         // 轮询至本批全部终态（Worker 串行消费，上限 5 分钟）
         val ids = tasks.map { it.id }.toSet()
@@ -297,7 +296,7 @@ class SanitizeSpikeActivity : ComponentActivity() {
         while (System.currentTimeMillis() < deadline) {
             val states = taskStore.tasks.value.filter { it.id in ids }
             if (states.isNotEmpty() && states.all {
-                    it.status == CompressTask.STATUS_SUCCESS || it.status == CompressTask.STATUS_FAILED
+                    it.status == SanitizeTask.STATUS_SUCCESS || it.status == SanitizeTask.STATUS_FAILED
                 }) {
                 break
             }
@@ -309,7 +308,7 @@ class SanitizeSpikeActivity : ComponentActivity() {
         results.forEach { t ->
             log("  RESULT [${t.status}] ${t.fileName} before=${t.beforeBytes} after=${t.afterBytes} " +
                 "saved=${t.savedBytes} removed=${t.removedSummary.joinToString("、")} err=${t.error}")
-            if (t.status == CompressTask.STATUS_SUCCESS) success++
+            if (t.status == SanitizeTask.STATUS_SUCCESS) success++
         }
         val summary = taskStore.summary()
         log("BATCH-DONE success=$success/${results.size} queueSummary(total=${summary.total} done=${summary.done} failed=${summary.failed})")

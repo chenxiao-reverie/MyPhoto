@@ -58,7 +58,6 @@ import com.chenxiao.myphoto.data.db.MediaItem
 import com.chenxiao.myphoto.data.filter.FilterSorts
 import com.chenxiao.myphoto.ui.common.Format
 import com.chenxiao.myphoto.ui.components.BatchActionBar
-import com.chenxiao.myphoto.ui.components.BatchAccentButton
 import com.chenxiao.myphoto.ui.components.BatchDangerButton
 import com.chenxiao.myphoto.ui.components.EmptyState
 import com.chenxiao.myphoto.ui.components.MediaThumbnail
@@ -93,9 +92,6 @@ fun FilterResultScreen(
     val selectedIds by viewModel.selectedIds.collectAsState()
     val selectionMode = selectedIds.isNotEmpty()
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
-    var showCompressDialog by remember { mutableStateOf(false) }
-    var compressItems by remember { mutableStateOf<List<com.chenxiao.myphoto.data.db.MediaItem>>(emptyList()) }
-    val compressScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
@@ -201,7 +197,7 @@ fun FilterResultScreen(
             }
         }
 
-        // ---- 多选 BatchActionBar（M2-T3）：相册来源 = 压缩（占位禁用）+ 移入回收站 ----
+        // ---- 多选 BatchActionBar（M2-T3）：移入回收站（v1.5 起无压缩入口）----
         if (selectionMode) {
             MyPhotoSnackbarHost(
                 hostState = snackbarHostState,
@@ -217,18 +213,6 @@ fun FilterResultScreen(
                 onCancel = viewModel::clearSelection,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 actions = {
-                    Spacer(Modifier.width(4.dp))
-                    BatchAccentButton(
-                        label = "压缩",
-                        enabled = true,
-                        onClick = {
-                            compressScope.launch {
-                                compressItems = viewModel.selectedItems()
-                                showCompressDialog = compressItems.isNotEmpty()
-                            }
-                        }
-                    )
-                    Spacer(Modifier.width(8.dp))
                     BatchDangerButton(label = "移入回收站", onClick = viewModel::moveSelectedToTrash)
                 }
             )
@@ -238,16 +222,6 @@ fun FilterResultScreen(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
-    }
-    if (showCompressDialog && compressItems.isNotEmpty()) {
-        com.chenxiao.myphoto.ui.components.CompressLaunchDialog(
-            items = compressItems,
-            onDismiss = {
-                showCompressDialog = false
-                compressItems = emptyList()
-                viewModel.clearSelectionAfterCompress()
-            }
-        )
     }
 }
 

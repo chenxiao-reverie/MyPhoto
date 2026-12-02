@@ -17,17 +17,5 @@ object SeedCallback : RoomDatabase.Callback() {
                     "${if (t.isBuiltin) 1 else 0}, ${if (t.pinned) 1 else 0}, ${t.sortIndex})"
             )
         }
-        SeedData.compressTemplates.forEach { t ->
-            db.execSQL(
-                "INSERT INTO compress_templates (name, platform, photoFormat, jpegQuality, " +
-                    "targetWidth, targetHeight, fitMode, targetSizeKb, videoWidth, videoHeight, " +
-                    "videoBitrateMbps, videoKeepAudio, isBuiltin, pinned, sortIndex) VALUES (" +
-                    "'${t.name.replace("'", "''")}', '${t.platform}', '${t.photoFormat}', ${t.jpegQuality}, " +
-                    "${t.targetWidth}, ${t.targetHeight}, '${t.fitMode}', ${t.targetSizeKb}, " +
-                    "${t.videoWidth}, ${t.videoHeight}, ${t.videoBitrateMbps}, " +
-                    "${if (t.videoKeepAudio) 1 else 0}, ${if (t.isBuiltin) 1 else 0}, " +
-                    "${if (t.pinned) 1 else 0}, ${t.sortIndex})"
-            )
-        }
     }
 }

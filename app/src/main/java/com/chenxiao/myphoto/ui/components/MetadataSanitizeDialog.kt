@@ -28,7 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.chenxiao.myphoto.data.settings.CompressOutputMode
+import com.chenxiao.myphoto.data.settings.SanitizeOutputMode
 import com.chenxiao.myphoto.media.metadata.SegmentInventory
 import com.chenxiao.myphoto.ui.theme.ShapeTokens
 import com.chenxiao.myphoto.ui.theme.TypeTokens
@@ -51,17 +51,17 @@ fun MetadataSanitizeDialog(
     willRemove: List<String>,
     defaultKeepGps: Boolean,
     defaultKeepThumbnail: Boolean,
-    defaultMode: CompressOutputMode,
+    defaultMode: SanitizeOutputMode,
     supported: Boolean,
-    onConfirm: (keepGps: Boolean, keepThumbnail: Boolean, mode: CompressOutputMode) -> Unit,
+    onConfirm: (keepGps: Boolean, keepThumbnail: Boolean, mode: SanitizeOutputMode) -> Unit,
     onDismiss: () -> Unit
 ) {
     val ink = myPhoto()
-    val destinations = listOf(CompressOutputMode.OVERWRITE, CompressOutputMode.SAVE_AS)
+    val destinations = listOf(SanitizeOutputMode.OVERWRITE, SanitizeOutputMode.SAVE_AS)
     var keepGps by remember { mutableStateOf(defaultKeepGps) }
     var keepThumbnail by remember { mutableStateOf(defaultKeepThumbnail) }
     var mode by remember(defaultMode) {
-        mutableStateOf(if (defaultMode in destinations) defaultMode else CompressOutputMode.SAVE_AS)
+        mutableStateOf(if (defaultMode in destinations) defaultMode else SanitizeOutputMode.SAVE_AS)
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -158,7 +158,7 @@ fun MetadataSanitizeDialog(
                             Text(option.label, style = TypeTokens.body.copy(color = ink.textPrimary))
                         }
                     }
-                    if (mode == CompressOutputMode.OVERWRITE) {
+                    if (mode == SanitizeOutputMode.OVERWRITE) {
                         Text(
                             "原图将移入回收站（可恢复），净化产物占用原路径",
                             style = TypeTokens.meta.copy(color = ink.danger)

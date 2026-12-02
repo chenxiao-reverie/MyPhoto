@@ -23,7 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.chenxiao.myphoto.data.tasks.CompressTask
+import com.chenxiao.myphoto.data.tasks.SanitizeTask
 import com.chenxiao.myphoto.ui.common.Format
 import com.chenxiao.myphoto.ui.components.EmptyState
 import com.chenxiao.myphoto.ui.theme.SpacingTokens
@@ -31,7 +31,7 @@ import com.chenxiao.myphoto.ui.theme.TypeTokens
 import com.chenxiao.myphoto.ui.theme.myPhoto
 import androidx.compose.material.icons.outlined.Assignment
 
-/** P9 压缩任务中心（UI 规格 §4.P9，M6-T5）：进行中卡 + 结果列表 + 失败重试 + 汇总行。 */
+/** P9 处理任务（处理任务中心，UI 规格 v1.5）：进行中卡 + 净化结果列表 + 失败重试 + 汇总行。 */
 @Composable
 fun TasksScreen(
     onBack: () -> Unit,
@@ -48,7 +48,7 @@ fun TasksScreen(
             IconButton(onClick = onBack) {
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = ink.textPrimary)
             }
-            Text("任务中心", style = TypeTokens.pageTitle.copy(color = ink.textPrimary))
+            Text("处理任务", style = TypeTokens.pageTitle.copy(color = ink.textPrimary))
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { viewModel.clearFinished() }) {
                 Text("清空已完成", style = TypeTokens.meta.copy(color = ink.textSecondary))
@@ -56,12 +56,12 @@ fun TasksScreen(
         }
 
         if (tasks.isEmpty()) {
-            EmptyState(icon = Icons.Outlined.Assignment, title = "暂无压缩任务")
+            EmptyState(icon = Icons.Outlined.Assignment, title = "暂无处理任务")
             return@Column
         }
 
         Text(
-            "本次共 ${summary.total} 项 · 成功 ${summary.done} · 失败 ${summary.failed} · 节省 ${Format.bytes(summary.savedBytes)}",
+            "本次共 ${summary.total} 项 · 成功 ${summary.done} · 失败 ${summary.failed}",
             style = TypeTokens.meta.copy(color = ink.textSecondary),
             modifier = Modifier.padding(horizontal = SpacingTokens.pageMargin, vertical = 8.dp)
         )
@@ -74,7 +74,7 @@ fun TasksScreen(
                 }
             }
             items(tasks.filter { it.id != current?.id }, key = { it.id }) { task ->
-                TaskRow(task, isCurrent = false, onRetry = if (task.status == CompressTask.STATUS_FAILED) {
+                TaskRow(task, isCurrent = false, onRetry = if (task.status == SanitizeTask.STATUS_FAILED) {
                     { viewModel.retry(task.id) }
                 } else null)
             }
@@ -83,23 +83,23 @@ fun TasksScreen(
 }
 
 @Composable
-private fun TaskRow(task: CompressTask, isCurrent: Boolean, onRetry: (() -> Unit)?) {
+private fun TaskRow(task: SanitizeTask, isCurrent: Boolean, onRetry: (() -> Unit)?) {
     val ink = myPhoto()
     val status = when (task.status) {
-        CompressTask.STATUS_QUEUED -> "排队中"
-        CompressTask.STATUS_RUNNING -> "处理中${if (isCurrent) "（${task.templateName}）" else ""}"
-        CompressTask.STATUS_SUCCESS -> "成功"
-        CompressTask.STATUS_FAILED -> "失败：${task.error ?: "未知原因"}"
+        SanitizeTask.STATUS_QUEUED -> "排队中"
+        SanitizeTask.STATUS_RUNNING -> "处理中（净化）"
+        SanitizeTask.STATUS_SUCCESS -> "成功"
+        SanitizeTask.STATUS_FAILED -> "失败：${task.error ?: "未知原因"}"
         else -> task.status
     }
-    // M7-T4：净化结果行「已移除 XMP/IPTC/…（−38 KB）」；压缩行保持「原 → 新（省 X）」
+    // M7-T4：净化结果行「已移除 XMP/IPTC/…（−38 KB）」
     val resultLine = when {
-        task.type == CompressTask.TYPE_SANITIZE && task.status == CompressTask.STATUS_SUCCESS -> {
+        task.type == SanitizeTask.TYPE_SANITIZE && task.status == SanitizeTask.STATUS_SUCCESS -> {
             val removed = task.removedSummary.joinToString(" / ").ifEmpty { "元数据" }
             "已移除 $removed（−${Format.bytes(task.savedBytes)}）"
         }
         task.afterBytes > 0 -> {
-            "${Format.bytes(task.beforeBytes)} → ${Format.bytes(task.afterBytes)}（省 ${Format.bytes(task.savedBytes)}）"
+            "${Format.bytes(task.beforeBytes)} → ${Format.bytes(task.afterBytes)}"
         }
         else -> status
     }
@@ -110,7 +110,7 @@ private fun TaskRow(task: CompressTask, isCurrent: Boolean, onRetry: (() -> Unit
             Text(
                 resultLine,
                 style = TypeTokens.meta.copy(
-                    color = if (task.status == CompressTask.STATUS_FAILED) ink.danger else ink.textSecondary
+                    color = if (task.status == SanitizeTask.STATUS_FAILED) ink.danger else ink.textSecondary
                 ),
                 modifier = Modifier.weight(1f)
             )

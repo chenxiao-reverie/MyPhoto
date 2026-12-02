@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.chenxiao.myphoto.data.db.MediaItem
 import com.chenxiao.myphoto.data.repository.MediaRepository
 import com.chenxiao.myphoto.data.settings.AppSettings
-import com.chenxiao.myphoto.data.settings.CompressOutputMode
+import com.chenxiao.myphoto.data.settings.SanitizeOutputMode
 import com.chenxiao.myphoto.media.exif.ExifReader
 import com.chenxiao.myphoto.media.live.LiveVideoExtractor
 import com.chenxiao.myphoto.media.metadata.ExifRebuilder
@@ -30,12 +30,12 @@ import javax.inject.Inject
  * 窗口顺序 = 网格顺序（dateTaken DESC，新 → 旧）：向右滑 = 更早。
  * M3：+ EXIF 面板全量读取（IO）、live 视频段提取（IO）；播放器生命周期留在 Composable。
  * M7-T3：+ 元数据净化（检测摘要 / 执行净化，均 IO；验证失败保原文件）。
+ * （v1.5：RAW 导出 JPG 随压缩功能整体移除。）
  */
 @HiltViewModel
 class DetailViewModel @Inject constructor(
     private val repository: MediaRepository,
     private val liveExtractor: LiveVideoExtractor,
-    private val exportJpg: com.chenxiao.myphoto.media.compress.ExportJpg,
     private val sanitizePipeline: SanitizePipeline,
     private val settings: AppSettings,
     savedStateHandle: SavedStateHandle
@@ -132,13 +132,6 @@ class DetailViewModel @Inject constructor(
     /** live 播放前置：按 offset/length 提取 MP4 到 cache（IO）；失败返回 null → 调用方停留在静帧 */
     suspend fun prepareLiveVideo(item: MediaItem): File? = liveExtractor.extract(item)
 
-    /** M6-T6：RAW 内嵌预览分辨率（供确认弹窗明示） */
-    fun rawPreviewSize(item: MediaItem): String? =
-        exportJpg.previewSize(item.path)?.let { (w, h) -> "${w}×${h}" }
-
-    /** M6-T6：RAW 导出 JPG（q90） */
-    suspend fun exportRawJpg(item: MediaItem, outFile: File) = exportJpg.export(item.path, outFile)
-
     // ---------------------------------------------------------------- M7-T3 元数据净化
 
     /** 净化检测聚合状态：分派 + 摘要 + 预判移除清单 */
@@ -164,8 +157,8 @@ class DetailViewModel @Inject constructor(
     val sanitizeKeepGps = settings.sanitizeKeepGps
     val sanitizeKeepThumbnail = settings.sanitizeKeepThumbnail
 
-    /** 输出方式默认（弹窗预选，复用压缩 D14 三态设置） */
-    val sanitizeOutputMode = settings.compressOutputMode
+    /** 输出方式默认（弹窗预选，净化三态设置；prefs key 沿用存量） */
+    val sanitizeOutputMode = settings.sanitizeOutputMode
 
     private var sanitizeJob: Job? = null
 
@@ -204,7 +197,7 @@ class DetailViewModel @Inject constructor(
      * 成功后：覆盖模式同步索引 sizeBytes。
      * 输出方式每次弹窗现选（UI 规格 v1.4 走查裁决：「记住此方式」选框已移除，不写设置默认）。
      */
-    fun confirmSanitize(keepGps: Boolean, keepThumbnail: Boolean, mode: CompressOutputMode) {
+    fun confirmSanitize(keepGps: Boolean, keepThumbnail: Boolean, mode: SanitizeOutputMode) {
         val item = _sanitizeTarget.value ?: return
         sanitizeJob?.cancel()
         sanitizeJob = viewModelScope.launch {
@@ -227,8 +220,8 @@ class DetailViewModel @Inject constructor(
 
     fun clearSanitizeResult() { _sanitizeResult.value = null }
 
-    /** M7-T3：净化输出方式默认（复用压缩 D14 三态设置，作弹窗预选） */
-    fun sanitizeDefaultMode(): CompressOutputMode = settings.compressOutputModeSync()
+    /** M7-T3：净化输出方式默认（净化三态设置，作弹窗预选） */
+    fun sanitizeDefaultMode(): SanitizeOutputMode = settings.sanitizeOutputModeSync()
 
     private fun loadExif(itemId: Long) {
         exifJob?.cancel()

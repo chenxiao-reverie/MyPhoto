@@ -1,8 +1,6 @@
 package com.chenxiao.myphoto.data.repository
 
 import androidx.room.withTransaction
-import com.chenxiao.myphoto.data.db.CompressTemplate
-import com.chenxiao.myphoto.data.db.CompressTemplateDao
 import com.chenxiao.myphoto.data.db.MyPhotoDatabase
 import com.chenxiao.myphoto.data.db.SeedData
 import com.chenxiao.myphoto.data.db.SizeRule
@@ -15,14 +13,13 @@ import javax.inject.Singleton
 
 /**
  * 模板管理数据出口（M2-T2，方案书 §16.4 / D18 / D19）：
- * 大小筛选模板完整 CRUD + 拖拽排序回写 sortIndex + 恢复默认 seed（落末位）；
- * 发布压缩组本期仅列表/置顶/排序（CRUD 编辑器属 M6-T3）。
+ * 大小筛选模板完整 CRUD + 拖拽排序回写 sortIndex + 恢复默认 seed（落末位）。
+ * （v1.5：发布压缩组随压缩功能整体移除，仅保留大小筛选组。）
  */
 @Singleton
 class TemplateRepository @Inject constructor(
     private val db: MyPhotoDatabase,
-    private val sizeDao: SizeTemplateDao,
-    private val compressDao: CompressTemplateDao
+    private val sizeDao: SizeTemplateDao
 ) {
     // ---- 大小筛选组 ----
     fun observeSizeTemplates(): Flow<List<SizeTemplate>> = sizeDao.observeAll()
@@ -90,63 +87,6 @@ class TemplateRepository @Inject constructor(
             SeedData.sizeTemplates.filter { it.name !in existingNames }.forEach { seed ->
                 idx += 1
                 sizeDao.insert(seed.copy(sortIndex = idx))
-                created += 1
-            }
-        }
-        return created
-    }
-
-    // ---- 发布压缩组（本期：列表 / 置顶 / 排序 / 恢复默认）----
-    fun observeCompressTemplates(): Flow<List<CompressTemplate>> = compressDao.observeAll()
-
-    suspend fun getCompressTemplate(id: Long): CompressTemplate? = compressDao.getById(id)
-
-    /** 新建压缩模板：落列表末位；自定义模板 isBuiltin=false */
-    suspend fun createCompressTemplate(template: CompressTemplate): Long {
-        val idx = compressDao.getAll().let { if (it.isEmpty()) 0 else it.maxOf { t -> t.sortIndex } + 1 }
-        return compressDao.insert(
-            template.copy(id = 0, name = template.name.trim(), isBuiltin = false, sortIndex = idx)
-        )
-    }
-
-    /** 编辑：保留 id / isBuiltin / sortIndex（内置可编辑，D11） */
-    suspend fun updateCompressTemplate(template: CompressTemplate) {
-        val old = compressDao.getById(template.id) ?: return
-        compressDao.update(
-            template.copy(
-                name = template.name.trim(),
-                isBuiltin = old.isBuiltin,
-                sortIndex = old.sortIndex
-            )
-        )
-    }
-
-    suspend fun deleteCompressTemplate(id: Long) = compressDao.deleteById(id)
-
-    suspend fun setCompressPinned(id: Long, pinned: Boolean) {
-        val old = compressDao.getById(id) ?: return
-        compressDao.update(old.copy(pinned = pinned))
-    }
-
-    suspend fun reorderCompressTemplates(orderedIds: List<Long>) {
-        db.withTransaction {
-            val byId = compressDao.getAll().associateBy { it.id }
-            compressDao.updateAll(
-                orderedIds.mapNotNull { byId[it] }.mapIndexed { index, t -> t.copy(sortIndex = index) }
-            )
-        }
-    }
-
-    /** 恢复内置压缩模板：按名称去重重建缺失 seed，sortIndex 置于列表末位 */
-    suspend fun restoreCompressDefaults(): Int {
-        var created = 0
-        db.withTransaction {
-            val existing = compressDao.getAll()
-            val existingNames = existing.map { it.name }.toSet()
-            var idx = if (existing.isEmpty()) -1 else existing.maxOf { it.sortIndex }
-            SeedData.compressTemplates.filter { it.name !in existingNames }.forEach { seed ->
-                idx += 1
-                compressDao.insert(seed.copy(sortIndex = idx))
                 created += 1
             }
         }

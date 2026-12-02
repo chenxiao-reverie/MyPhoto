@@ -5,25 +5,25 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import com.chenxiao.myphoto.data.tasks.CompressTask
-import com.chenxiao.myphoto.data.tasks.CompressTaskStore
+import com.chenxiao.myphoto.data.tasks.SanitizeTask
+import com.chenxiao.myphoto.data.tasks.SanitizeTaskStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** P9 任务中心 VM（M6-T5）：任务列表 + 入队 + 重试 + 清空已完成 */
+/** P9 处理任务中心 VM（M6-T5 队列基础设施复用，v1.5 起仅服务净化）：任务列表 + 入队 + 重试 + 清空已完成 */
 @HiltViewModel
 class TasksViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    val store: CompressTaskStore
+    val store: SanitizeTaskStore
 ) : ViewModel() {
 
-    val tasks: StateFlow<List<CompressTask>> = store.tasks
-    val current: StateFlow<CompressTask?> = store.current
+    val tasks: StateFlow<List<SanitizeTask>> = store.tasks
+    val current: StateFlow<SanitizeTask?> = store.current
 
-    fun enqueueAndStart(items: List<CompressTask>) {
+    fun enqueueAndStart(items: List<SanitizeTask>) {
         if (items.isEmpty()) return
         store.enqueue(items)
         startWorker()
@@ -39,7 +39,7 @@ class TasksViewModel @Inject constructor(
     private fun startWorker() {
         viewModelScope.launch {
             WorkManager.getInstance(context)
-                .enqueue(OneTimeWorkRequestBuilder<com.chenxiao.myphoto.worker.CompressWorker>().build())
+                .enqueue(OneTimeWorkRequestBuilder<com.chenxiao.myphoto.worker.SanitizeWorker>().build())
         }
     }
 }

@@ -11,22 +11,23 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** M6-T4/T5 队列语义：串行取首个 QUEUED、失败记录继续、重试回队列、汇总。 */
+/** M6-T4/T5 队列语义（v1.5 起服务净化）：串行取首个 QUEUED、失败记录继续、重试回队列、汇总。
+ *  注意：read() 过滤历史 COMPRESS 行——本测试构造的均为默认 TYPE_SANITIZE 任务。 */
 @RunWith(RobolectricTestRunner::class)
-class CompressTaskStoreTest {
+class SanitizeTaskStoreTest {
 
-    private lateinit var store: CompressTaskStore
+    private lateinit var store: SanitizeTaskStore
 
     @Before
     fun setup() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.getSharedPreferences("myphoto_compress_tasks", Context.MODE_PRIVATE).edit().clear().commit()
-        store = CompressTaskStore(context)
+        store = SanitizeTaskStore(context)
     }
 
-    private fun task(id: Long, name: String = "p$id") = CompressTask(
+    private fun task(id: Long, name: String = "p$id") = SanitizeTask(
         id = id, sourcePath = "/sdcard/$name.jpg", fileName = name, mediaItemId = id,
-        category = "PHOTO", templateId = 1, beforeBytes = 1000
+        category = "PHOTO", beforeBytes = 1000
     )
 
     @Test
@@ -44,11 +45,11 @@ class CompressTaskStoreTest {
         store.enqueue(listOf(task(1), task(2)))
         store.markRunning(1)
         store.markFailed(1, "模板不存在")
-        assertEquals(CompressTask.STATUS_FAILED, store.tasks.value.first { it.id == 1L }.status)
+        assertEquals(SanitizeTask.STATUS_FAILED, store.tasks.value.first { it.id == 1L }.status)
         assertEquals(2L, store.nextQueued()!!.id)
 
         store.retry(1)
-        assertEquals(CompressTask.STATUS_QUEUED, store.tasks.value.first { it.id == 1L }.status)
+        assertEquals(SanitizeTask.STATUS_QUEUED, store.tasks.value.first { it.id == 1L }.status)
         assertNull(store.tasks.value.first { it.id == 1L }.error)
     }
 
@@ -80,9 +81,9 @@ class CompressTaskStoreTest {
     fun `重建store后任务持久化`() = runBlocking {
         store.enqueue(listOf(task(7), task(8)))
         store.markSuccess(7, 500)
-        val restored = CompressTaskStore(ApplicationProvider.getApplicationContext())
+        val restored = SanitizeTaskStore(ApplicationProvider.getApplicationContext())
         assertEquals(2, restored.tasks.value.size)
-        assertEquals(CompressTask.STATUS_SUCCESS, restored.tasks.value.first { it.id == 7L }.status)
-        assertTrue(restored.tasks.value.any { it.status == CompressTask.STATUS_QUEUED })
+        assertEquals(SanitizeTask.STATUS_SUCCESS, restored.tasks.value.first { it.id == 7L }.status)
+        assertTrue(restored.tasks.value.any { it.status == SanitizeTask.STATUS_QUEUED })
     }
 }

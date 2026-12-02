@@ -33,10 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import com.chenxiao.myphoto.ui.components.MyPhotoSnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,12 +51,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.chenxiao.myphoto.data.db.CompressTemplate
-import com.chenxiao.myphoto.data.db.Platforms
 import com.chenxiao.myphoto.data.db.SizeTemplate
 import com.chenxiao.myphoto.data.db.rulesSummary
 import com.chenxiao.myphoto.ui.components.ConfirmDialog
 import com.chenxiao.myphoto.ui.components.MyPhotoDialog
+import com.chenxiao.myphoto.ui.components.MyPhotoSnackbarHost
 import com.chenxiao.myphoto.ui.theme.ShapeTokens
 import com.chenxiao.myphoto.ui.theme.SpacingTokens
 import com.chenxiao.myphoto.ui.theme.TypeTokens
@@ -69,28 +64,24 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
- * P4 模板管理（M2-T2，UI 规格 §4.P4，D18/D19）：
- * 顶栏（返回/标题/溢出：恢复内置模板）→ 页内 Tab「大小筛选 | 发布压缩」→ 卡片列表（长按拖拽排序）→ FAB 新建。
+ * P4 模板管理（M2-T2，UI 规格 v1.5 §4.P4，D18/D19）：
+ * 顶栏（返回/标题/溢出：恢复内置模板）→ 大小筛选卡片列表（长按拖拽排序）→ FAB 新建。
+ * （v1.5：发布压缩组随压缩功能整体移除，页内 Tab 下线，单组直达。）
  */
 @Composable
 fun TemplateScreen(
     onBack: () -> Unit,
     onEditTemplate: (Long) -> Unit,
     onCreateTemplate: () -> Unit,
-    onEditCompressTemplate: (Long) -> Unit,
-    onCreateCompressTemplate: () -> Unit,
     viewModel: TemplateViewModel = hiltViewModel()
 ) {
     val ink = myPhoto()
-    val tab by viewModel.tab.collectAsState()
     val sizeTemplates by viewModel.sizeTemplates.collectAsState()
-    val compressTemplates by viewModel.compressTemplates.collectAsState()
     val snackbar = remember { SnackbarHostState() }
 
     var menuOpen by remember { mutableStateOf(false) }
     var showRestore by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<SizeTemplate?>(null) }
-    var compressDeleteTarget by remember { mutableStateOf<CompressTemplate?>(null) }
     var renameTarget by remember { mutableStateOf<SizeTemplate?>(null) }
 
     LaunchedEffect(Unit) {
@@ -131,62 +122,28 @@ fun TemplateScreen(
                 }
             }
 
-            // ---- 页内顶 Tab ----
-            val tabs = listOf(TemplateViewModel.TAB_SIZE to "大小筛选", TemplateViewModel.TAB_COMPRESS to "发布压缩")
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SpacingTokens.pageMargin, vertical = 4.dp)
-            ) {
-                tabs.forEachIndexed { index, (key, label) ->
-                    SegmentedButton(
-                        selected = tab == key,
-                        onClick = { viewModel.setTab(key) },
-                        shape = SegmentedButtonDefaults.itemShape(index, tabs.size),
-                        label = { Text(label, style = TypeTokens.meta, maxLines = 1) }
-                    )
-                }
-            }
-
-            // ---- 列表 ----
-            if (tab == TemplateViewModel.TAB_SIZE) {
-                ReorderableTemplateList(
-                    items = sizeTemplates,
-                    key = { it.id },
-                    onMove = viewModel::moveSizeTemplate,
-                    emptyText = "还没有模板，点右下角「+」新建"
-                ) { tpl, isDragging ->
-                    SizeTemplateCard(
-                        template = tpl,
-                        isDragging = isDragging,
-                        onEdit = { onEditTemplate(tpl.id) },
-                        onDuplicate = { viewModel.duplicateSizeTemplate(tpl.id) },
-                        onRename = { renameTarget = tpl },
-                        onTogglePin = { viewModel.setSizePinned(tpl.id, !tpl.pinned) },
-                        onDelete = { deleteTarget = tpl }
-                    )
-                }
-            } else {
-                ReorderableTemplateList(
-                    items = compressTemplates,
-                    key = { it.id },
-                    onMove = viewModel::moveCompressTemplate,
-                    emptyText = "还没有压缩模板"
-                ) { tpl, isDragging ->
-                    CompressTemplateCard(
-                        template = tpl,
-                        isDragging = isDragging,
-                        onEdit = { onEditCompressTemplate(tpl.id) },
-                        onDelete = { compressDeleteTarget = tpl },
-                        onTogglePin = { viewModel.setCompressPinned(tpl.id, !tpl.pinned) }
-                    )
-                }
+            // ---- 大小筛选模板列表 ----
+            ReorderableTemplateList(
+                items = sizeTemplates,
+                key = { it.id },
+                onMove = viewModel::moveSizeTemplate,
+                emptyText = "还没有模板，点右下角「+」新建"
+            ) { tpl, isDragging ->
+                SizeTemplateCard(
+                    template = tpl,
+                    isDragging = isDragging,
+                    onEdit = { onEditTemplate(tpl.id) },
+                    onDuplicate = { viewModel.duplicateSizeTemplate(tpl.id) },
+                    onRename = { renameTarget = tpl },
+                    onTogglePin = { viewModel.setSizePinned(tpl.id, !tpl.pinned) },
+                    onDelete = { deleteTarget = tpl }
+                )
             }
         }
 
-        // ---- FAB：当前组对应编辑器（M6-T3 起压缩组也可用）----
+        // ---- FAB：新建大小筛选模板 ----
         FloatingActionButton(
-            onClick = if (tab == TemplateViewModel.TAB_SIZE) onCreateTemplate else onCreateCompressTemplate,
+            onClick = onCreateTemplate,
             containerColor = ink.accent,
             contentColor = androidx.compose.ui.graphics.Color.White,
             shape = ShapeTokens.card,
@@ -207,15 +164,13 @@ fun TemplateScreen(
 
     // ---- 对话框 ----
     if (showRestore) {
-        val isSize = tab == TemplateViewModel.TAB_SIZE
         ConfirmDialog(
             title = "恢复内置模板",
-            text = if (isSize) "将在列表末尾重建「一刻相册超限」内置模板（已存在的同名模板不受影响）。"
-            else "将在列表末尾重建缺失的内置压缩模板（小红书/抖音/微信/微博/通用）。",
+            text = "将在列表末尾重建「一刻相册超限」内置模板（已存在的同名模板不受影响）。",
             confirmLabel = "恢复默认",
             onConfirm = {
                 showRestore = false
-                if (isSize) viewModel.restoreSizeDefaults() else viewModel.restoreCompressDefaults()
+                viewModel.restoreSizeDefaults()
             },
             onDismiss = { showRestore = false }
         )
@@ -232,20 +187,6 @@ fun TemplateScreen(
                 deleteTarget = null
             },
             onDismiss = { deleteTarget = null }
-        )
-    }
-    compressDeleteTarget?.let { tpl ->
-        MyPhotoDialog(
-            title = "删除压缩模板",
-            text = "删除「${tpl.name}」后不可撤销；" +
-                if (tpl.isBuiltin) "内置模板可通过右上角「恢复内置模板」重建。" else "",
-            confirmLabel = "删除",
-            destructive = true,
-            onConfirm = {
-                viewModel.deleteCompressTemplate(tpl.id)
-                compressDeleteTarget = null
-            },
-            onDismiss = { compressDeleteTarget = null }
         )
     }
     renameTarget?.let { tpl ->
@@ -396,92 +337,11 @@ private fun SizeTemplateCard(
                     )
                     HorizontalDivider(color = ink.outline)
                     DropdownMenuItem(
-                        text = { Text("删除", style = TypeTokens.body, color = ink.danger) },
-                        onClick = { menuOpen = false; onDelete() }
-                    )
-                }
-            }
-        }
-    }
-}
-
-// ---- 发布压缩模板卡片：平台徽标 + 名称 + 图钉 + 参数摘要；本期仅置顶操作 ----
-
-@Composable
-private fun CompressTemplateCard(
-    template: CompressTemplate,
-    isDragging: Boolean,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-    onTogglePin: () -> Unit
-) {
-    val ink = myPhoto()
-    var menuOpen by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PlatformBadge(Platforms.labels[template.platform] ?: template.platform)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    template.name,
-                    style = TypeTokens.section.copy(color = ink.textPrimary),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                Spacer(Modifier.width(6.dp))
-                Icon(
-                    if (template.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                    contentDescription = if (template.pinned) "已置顶" else null,
-                    tint = if (template.pinned) ink.accent else ink.outline,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                template.rulesSummary(),
-                style = TypeTokens.meta.copy(color = ink.textSecondary),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (!isDragging) {
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "更多操作", tint = ink.textSecondary)
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = ink.surface) {
-                    DropdownMenuItem(
-                        text = { Text("编辑", style = TypeTokens.body) },
-                        onClick = { menuOpen = false; onEdit() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(if (template.pinned) "取消置顶" else "置顶", style = TypeTokens.body) },
-                        onClick = { menuOpen = false; onTogglePin() }
-                    )
-                    DropdownMenuItem(
                         text = { Text("删除", style = TypeTokens.body.copy(color = ink.danger)) },
                         onClick = { menuOpen = false; onDelete() }
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PlatformBadge(label: String) {
-    val ink = myPhoto()
-    Box(
-        modifier = Modifier
-            .background(ink.accentWeak, RoundedCornerShape(4.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    ) {
-        Text(label, style = TypeTokens.badge.copy(color = ink.accent))
     }
 }

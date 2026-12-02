@@ -1,16 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- M6-T0 Gate spike：仅 debug 构建，adb 显式启动做真机转码验证；release 不含此入口 -->
+    <!-- debug-only spike 入口（adb 显式启动验证）；release 不含此入口 -->
+    <!-- v1.5：Transformer/ImageCompress/ExportJpg 三个压缩 spike 随压缩功能整体移除 -->
     <application>
-        <activity
-            android:name="com.chenxiao.myphoto.spike.TransformerSpikeActivity"
-            android:exported="true" />
-        <activity
-            android:name="com.chenxiao.myphoto.spike.ImageCompressSpikeActivity"
-            android:exported="true" />
-        <activity
-            android:name="com.chenxiao.myphoto.spike.ExportJpgSpikeActivity"
-            android:exported="true" />
         <activity
             android:name="com.chenxiao.myphoto.spike.QueueSpikeActivity"
             android:exported="true" />
