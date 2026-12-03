@@ -12,3 +12,4 @@ app/build/
 .workbuddy/
 .screens/
 dirty_remove_check.jpg
+keystore.properties
