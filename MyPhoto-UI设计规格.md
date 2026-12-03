@@ -1,6 +1,7 @@
 # MyPhoto · UI 设计规格
 
-> 版本：v1.5（2026-12-02）· 配套《MyPhoto-需求确凿书与技术方案 v1.4》
+> 版本：v1.6（2026-12-03）· 配套《MyPhoto-需求确凿书与技术方案 v1.6》
+> v1.6 变更（2026-12-03，用户裁决「一刻相册的模板是照片大于 30MB」）：内置「一刻相册超限」模板阈值 35→30——照片/RAW/live ≥30MB、视频 ≥100MB 不变；P4 模板卡片摘要示例同步（UI 文案「大于」按 ≥ 语义处理）。
 > v1.5 变更（2026-12-02，用户裁决「把压缩功能给去了」）：压缩功能整体移除——压缩引擎、发布压缩模板、P4c 压缩模板编辑器、P3/P1 批量栏「压缩」按钮、P5 more「压缩…」「导出为 JPG…」、P8 压缩设置组、CompressConfirmDialog / CompressLaunchDialog / CompressLaunchViewModel / CompressTemplateEditor 组件全部下线；RAW 导出 JPG（ExportJpg）同批移除；P4 模板管理双组改单组（仅大小筛选）；P8 原压缩组改「净化」组（输出方式默认 + 另存位置保留，服务净化落盘）；P9 改名「处理任务」只留净化结果行；BatchActionBar 仅留「移入回收站」+ 溢出「元数据净化」；共享设施改名净化专用（SanitizeOutputPolicy / SanitizeOutputMode / SanitizeSaveLocation / SanitizeTask / SanitizeTaskStore / SanitizeWorker），prefs key 与通知渠道 id 沿用存量值保兼容；方案书 AC11/AC12 作废，有效 AC 11 条。
 > v1.3 变更：新增 MetadataSanitizeDialog（净化检测摘要 + GPS/缩略图开关 + 三态复用）；P5 more 与批量栏溢出「元数据净化」入口；P9 任务中心支持净化任务类型
 > v1.2 变更：P4 模板列表长按拖拽排序（顺序与置顶解耦，D19）
@@ -142,7 +143,7 @@ P2/P3/P4b/~~P4c~~/P5/P9/P8 均为相册 Tab 内的二级页面（返回回 P1；
 
 1. 顶栏：返回 + 「模板管理」+ 右溢出菜单（「恢复内置模板」→ ConfirmDialog，重建「一刻相册超限」seed；~~压缩组重建 5 个平台 seed~~ v1.5 移除）。
 2. ~~**页内顶 Tab**：「大小筛选 | 发布压缩」（分段控件，样式同 P6 页内 Tab；记住上次停留的组）~~（v1.5：压缩组整体移除，页面不再分 Tab，直接呈现模板列表）。
-3. **模板列表**：模板卡片 = 名称（`t.section`）+ pinned 图钉 + 规则摘要（`t.meta`，如「照片·RAW·live ≥ 35MB ／ 视频 ≥ 100MB」）+ 行尾溢出菜单（编辑/复制/重命名/置顶/删除，删除二次确认）；置顶卡片排最前。
+3. **模板列表**：模板卡片 = 名称（`t.section`）+ pinned 图钉 + 规则摘要（`t.meta`，如「照片·RAW·live ≥ 30MB ／ 视频 ≥ 100MB」）+ 行尾溢出菜单（编辑/复制/重命名/置顶/删除，删除二次确认）；置顶卡片排最前。
 4. ~~**发布压缩组**：卡片结构相同，规则摘要显示压缩参数（如「宽 1080 · JPEG q85 · ≤1.5MB ／ 视频 1080×1920 · 8Mbps」）；内置 5 seed（小红书/抖音/微信/微博/通用保画质）名称前带平台小徽标。~~（v1.5：发布压缩模板功能整体移除，5 个平台 seed 随 compress_templates 表经 Room migration 1→2 DROP 清理）
 5. **拖拽排序（D19）**：列表支持**长按卡片拖拽排序**——拖拽中卡片浮起（阴影 + 轻微放大），其余项让位动画，松手回写 sortIndex；**顺序完全由拖拽决定，pinned 不强制排最前**（pinned 仅控制主页胶囊行显示~~与压缩弹窗快捷显示~~）；主页胶囊行顺序 = sortIndex。
 6. **FAB**：`add`「新建模板」→ 规则编辑器（P4b）。~~（压缩组 → P4c，v1.5 移除）~~

@@ -325,7 +325,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（~~ExoPlaye
 | AC | 结果 | 证据（抽样数据/截图路径） |
 |----|------|--------------------------|
 | AC1（前半：扫描计数） | 阶段通过（M1，2026-12-01） | T-07A 相册计数 + T-07B RAW 搜索计数核对一致；T-07C adb 基准待装机时补跑 |
-| AC2（筛选 ≤2 击、万级 ≤5 秒） | **真机通过（2026-12-01，adb 驱动 + 截图）** | 自定义「全部 ≥35MB」→ 按钮「查看 3 项结果」→ P3 列表 3 项（IMG_20260610 48.2MB / DSC09844.ARW 47.2MB / DSC06184.ARW 46.8MB），与 `sqlite3` 直接核对 media_items 完全一致；P2 点模板 chip 与主页胶囊两条路径均直达标题「一刻相册超限」3 项；响应即时（无计时器，2,423 项目录）。**万级 ≤5 秒待库量增长后补测** |
+| AC2（筛选 ≤2 击、万级 ≤5 秒） | **真机通过（2026-12-01，adb 驱动 + 截图；v1.6 阈值 30MB 口径下复核待跑）** | 自定义「全部 ≥35MB」→ 按钮「查看 3 项结果」→ P3 列表 3 项（IMG_20260610 48.2MB / DSC09844.ARW 47.2MB / DSC06184.ARW 46.8MB），与 `sqlite3` 直接核对 media_items 完全一致；P2 点模板 chip 与主页胶囊两条路径均直达标题「一刻相册超限」3 项；响应即时（无计时器，2,423 项目录）。**万级 ≤5 秒待库量增长后补测** |
 | AC8（模板管理） | 真机部分通过（2026-12-01） | adb 驱动：主页「管理模板」→ P4 顶栏在状态栏下方、Tab/卡片/图钉/摘要正确、溢出菜单、恢复默认确认弹窗渲染正常（浅/深色截图）；新建/编辑/拖拽/删除由用户走查；单测 TemplateRepositoryTest 8 项 + TemplateDraftCodecTest 7 项通过 |
 | AC7（阶段性） | M1 观察通过（2026-12-01） | T-28 半天无致命崩溃、T-29 进程回收索引不丢；持续观察至 M7 终验 |
 | AC3（RAW 内嵌预览） | 阶段通过（M3，2026-12-02 adb 真机） | 筛选 RAW → 2 项，P3 行与网格缩略图均为内嵌预览、竖拍 DSC06184 方向正确；`RawSamplesSpikeTest` ARW 2/2 1616×1080 + 小米 DNG 2/2 4096×3072（均 TIFF 路径）；cache/raw_preview 2 个 `<sha1>.jpg` 字节数与报表一致 |
@@ -338,6 +338,7 @@ Compose BOM / Material 3 / Room / Hilt / Coil 3 / Paging 3 / Media3（~~ExoPlaye
 | AC12（视频压缩与任务队列） | ~~部分通过（M6，2026-12-02）~~ **作废（v1.5）** | Transformer 真机硬件转码 Gate 通过；串行队列 + 失败记录继续 + Worker 前台通知 + UI 不阻塞真机验证（valid SUCCESS → bad FAILED 不中断）；真机发现并修复「Transformer 错线程」bug（改 Dispatchers.Main 构建）。**未达标项**：抖音模板 1080×1920，带旋转源（1440×3200）转码后显示 1920×864——缩放生效但旋转方向与目标不一致，已记 §9.3 待 M8 调优；码率/播放/队列本身正常。证据：测试清单 v1.0 T-09~T-12。**作废说明**：视频压缩随功能移除，Transformer 出依赖；串行队列机制保留服务净化批量（SanitizeWorker）；「旋转视频分辨率归一化」M8 调优项随 AC12 关闭 |
 | AC13（净化全链路） | **真机通过（M7，2026-12-02，单测 209/209）** | 污染样本（合成 dirty3.jpg 含 XMP/IPTC/C2PA(APP11)/COM/Adobe(APP14)/缩略图/GPS/MakerNotes/Software + 真机 MVIMG live 图 + 合成 PNG/WebP）三格式净化：①**双重重读断言**（metadata-extractor 2.21.0 目录级 + 字节级 marker 兜底 + AndroidX ExifInterface 字段逐一比对 + PC 端第三方断言工具 ALL PASS）——非白名单段/字段全消失、13 个白名单拍摄字段全保留（含 SubSec）、Orientation=6 保留、ICC 保留（JPEG APP2/PNG iCCP/WebP ICCP 同口径）、像素/IDAT/VP8 逐字节零改动；②live 分支：GCamera XMP 混合 APP1 保留 + 尾部 MP4 逐字节一致 + MotionPhotoParser 解析口径「长度/尾距/format」三一致（LIVE-TASK-OK）；③三态输出 SAVE_AS 真机落盘、OVERWRITE 复用 M6 机制（单测+代码）、ASK 兜底 SAVE_AS；④批量队列：真实 WorkManager + CompressWorker 串行 4/4 SUCCESS、畸形项 FAILED 记录后继续、RAW 不入队、结果行数据齐备；⑤RAW/DNG/HEIC dispatch=UNSUPPORTED + UI 跳过提示；⑥附带项：回收站目录迁移真机通过（旧目录样本迁入 MyPhoto/.trash + 旧目录删除）。**真机回归修复 4 项**（PNG iCCP 误删/GCamera 文案口径/APP 序号 off-by-one/OTHER 漏报预览，见 §9.3）。**待用户走查**：UI 弹窗与入口（详情页 more/批量栏溢出）、系统相册对净化 live 图的动态识别（T-12，APP3/APP4 按白名单字面口径去除）。证据：`MyPhoto-M7测试清单.md` v1.0（T-01~T-33）+ debug-only SanitizeSpikeActivity 日志（TAG=SanitizeSpike） |
 
+| 2026-12-03 | 用户裁决（超限模板阈值 35→30） | 老板指令「一刻相册的模板是照片大于 30MB」→ **内置「一刻相册超限」模板阈值 35MB→30MB**（方案书 v1.6：照片/RAW/live ≥30MB、视频 ≥100MB 不变；「大于」按 ≥ 语义=SizeOps.GE，Enums.kt 既定口径，无需新增 GT 操作符）。**存量同步**：设备 DB id=1 种子行（早前编辑器已改 30）经 adb 直改 rulesJson 与新 seed 对齐；**恢复默认语义不变**（D11：restoreSizeDefaults 按名称去重、缺失才重建，不覆盖已编辑内置模板；本次代码 seed 同步为 30，直改 DB 避免「恢复默认回退 35」错觉）。文档先行：方案书 v1.6（A3/AC2/默认值/证据链#5/R5 五处+版本头）、UI 规格 v1.6（摘要示例）、任务书 v1.6 | 已执行（SeedData 35→30 + 三文档同步；真机复核本轮做） |
 ## 10. 变更管理与二期占位
 
 - 需求变更流程：用户提出 → 先改《需求确凿书与技术方案》→ 再同步本任务书任务卡 → 台账记变更。AI 不得反向操作。

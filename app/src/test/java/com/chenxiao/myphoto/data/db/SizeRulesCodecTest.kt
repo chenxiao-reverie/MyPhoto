@@ -38,11 +38,11 @@ class SizeRulesCodecTest {
         val seed = SeedData.sizeTemplates.first()
         val rules = SizeRulesCodec.decode(seed.rulesJson)
         assertEquals(4, rules.size)
-        assertTrue(rules.all { it.minMb in setOf(35L, 100L) })
-        // 照片/RAW/live ≥35，视频 ≥100
-        assertEquals(35L, rules.first { it.category == Categories.PHOTO }.minMb)
-        assertEquals(35L, rules.first { it.category == Categories.RAW }.minMb)
-        assertEquals(35L, rules.first { it.category == Categories.LIVE_PHOTO }.minMb)
+        assertTrue(rules.all { it.minMb in setOf(30L, 100L) })
+        // 照片/RAW/live ≥30（v1.6 用户裁决 35→30），视频 ≥100
+        assertEquals(30L, rules.first { it.category == Categories.PHOTO }.minMb)
+        assertEquals(30L, rules.first { it.category == Categories.RAW }.minMb)
+        assertEquals(30L, rules.first { it.category == Categories.LIVE_PHOTO }.minMb)
         assertEquals(100L, rules.first { it.category == Categories.VIDEO }.minMb)
     }
 
