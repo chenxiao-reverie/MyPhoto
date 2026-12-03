@@ -50,8 +50,10 @@ cd MyPhoto && ./gradlew assembleRelease
 
 ## 📚 文档
 
-- [需求确凿书与技术方案](MyPhoto-需求确凿书与技术方案.md) · [UI 设计规格](MyPhoto-UI设计规格.md) · [UI 设计稿](MyPhoto-UI设计稿.html)
-- [AI 开发任务书](MyPhoto-AI开发任务书.md)（里程碑 M1–M7 任务卡与进度台账）· `MyPhoto-M*测试清单.md`（验收记录）
+全部设计/验收文档见 [docs/](docs/)：
+
+- [需求确凿书与技术方案](docs/MyPhoto-需求确凿书与技术方案.md) · [UI 设计规格](docs/MyPhoto-UI设计规格.md) · [UI 设计稿](docs/MyPhoto-UI设计稿.html)
+- [AI 开发任务书](docs/MyPhoto-AI开发任务书.md)（里程碑 M1–M7 任务卡与进度台账）· `docs/MyPhoto-M*测试清单.md`（验收记录）
 
 ## 🗺️ 路线图
 
